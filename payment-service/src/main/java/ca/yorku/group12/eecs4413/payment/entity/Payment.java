@@ -31,6 +31,9 @@ public class Payment {
 
 	@Column(nullable = false, precision = 10, scale = 2)
 	private BigDecimal amount;
+	
+	@Column(name = "currency", nullable = false, length = 3)
+	private String currency;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)

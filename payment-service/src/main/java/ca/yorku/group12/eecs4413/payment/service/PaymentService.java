@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ca.yorku.group12.eecs4413.payment.client.ReservationClient;
 import ca.yorku.group12.eecs4413.payment.dto.PaymentRequest;
+import ca.yorku.group12.eecs4413.payment.dto.ReservationViewDTO;
 import ca.yorku.group12.eecs4413.payment.entity.Payment;
 import ca.yorku.group12.eecs4413.payment.entity.PaymentStatus;
 import ca.yorku.group12.eecs4413.payment.exception.Exceptions.ConflictException;
@@ -33,29 +34,40 @@ public class PaymentService {
 	/** accountId comes from the JWT, never from the request body. */
 	@Transactional
 	public Payment createPayment(String accountId, PaymentRequest req, String bearerToken) {
-		if (!reservations.exists(req.getReservationId(), bearerToken)) {
-			throw new NotFoundException("Reservation " + req.getReservationId() + " not found");
-		}
+		 ReservationViewDTO r = reservations.get(req.getReservationId(), bearerToken);
+		 
+		 // Check if reservation exists before processing payment (FR-33)
+		 if (r == null) {
+			 throw new NotFoundException("Reservation " + req.getReservationId() + " not found");
+		 }
 
 		PaymentStatus outcome = req.getSimulatedOutcome() == null
 				? PaymentStatus.SUCCESS
 				: PaymentStatus.valueOf(req.getSimulatedOutcome());
 
-		if (outcome == PaymentStatus.SUCCESS
-				&& repo.existsByReservationIdAndStatus(req.getReservationId(), PaymentStatus.SUCCESS)) {
-			throw new ConflictException("Reservation is already paid");
+		if (outcome == PaymentStatus.SUCCESS) {
+		    if (repo.existsByReservationIdAndStatus(req.getReservationId(), PaymentStatus.SUCCESS))
+		        throw new ConflictException("Reservation is already paid");
+		    if (!"PENDING_PAYMENT".equals(r.getStatus()))
+		        throw new ConflictException("Reservation is " + r.getStatus());
 		}
 
 		Payment payment = new Payment();
 		payment.setAccountId(accountId);
 		payment.setReservationId(req.getReservationId());
-		payment.setAmount(req.getAmount());
+		payment.setAmount(r.getTotal());
+		payment.setCurrency(r.getCurrency());  
 		payment.setStatus(outcome);
 
 		try {
 			Payment saved = repo.saveAndFlush(payment); // every attempt is recorded (FR-35)
 			log.info("Payment {} recorded for reservation {}: {}",
 					saved.getPaymentId(), saved.getReservationId(), saved.getStatus());
+			
+			 if (saved.getStatus() == PaymentStatus.SUCCESS) {
+		            reservations.confirm(saved.getReservationId());
+		        }
+			
 			return saved;
 		} catch (DataIntegrityViolationException e) {
 			// The unique index caught a concurrent second SUCCESS for the same reservation.

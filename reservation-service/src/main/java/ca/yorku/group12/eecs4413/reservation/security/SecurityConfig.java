@@ -1,7 +1,6 @@
 package ca.yorku.group12.eecs4413.reservation.security;
 
 import java.io.IOException;
-
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;

@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
+import ca.yorku.group12.eecs4413.reservation.dto.MachineStatus;
 import ca.yorku.group12.eecs4413.reservation.dto.MachineViewDTO;
 import ca.yorku.group12.eecs4413.reservation.exception.ServiceUnavailableException;
 import ca.yorku.group12.eecs4413.reservation.exception.NotFoundException;
@@ -33,7 +34,7 @@ public class MachineClient {
         }
     }
 
-    public String getStatus(int machineId) {
+    public MachineStatus getStatus(int machineId) {
         return findById(machineId)
                 .map(MachineViewDTO::getStatus)
                 .orElseThrow(() -> new NotFoundException("Machine " + machineId + " not found"));

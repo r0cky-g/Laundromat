@@ -1,5 +1,7 @@
 package ca.yorku.group12.eecs4413.reservation.entity;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+
 public enum MachineType {
 	WASHER("W"),
 	DRYER("D");
@@ -13,7 +15,8 @@ public enum MachineType {
 	public String getCode() {
 		return code;
 	}
-
+	
+	@JsonCreator
 	public static MachineType fromCode(String code) {
 		for (MachineType type : values()) {
 			if (type.code.equals(code)) {

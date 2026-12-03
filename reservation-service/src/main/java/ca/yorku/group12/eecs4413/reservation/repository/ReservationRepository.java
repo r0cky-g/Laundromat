@@ -8,7 +8,7 @@ import ca.yorku.group12.eecs4413.reservation.entity.ReservationStatus;
 
 @Repository
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
-	List<Reservation> findByUserIdAndStatusOrderByStartTimeDesc(String userId, ReservationStatus status);
+	List<Reservation> findByAccountIdAndStatusOrderByStartTimeDesc(String accountId, ReservationStatus status);
 	
 	List<Reservation> findByMachineIdAndStatusOrderByStartTimeDesc(int machineId, ReservationStatus status);
 }

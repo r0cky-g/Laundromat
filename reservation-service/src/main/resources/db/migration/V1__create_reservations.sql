@@ -6,7 +6,7 @@ CREATE TYPE reservation_status AS ENUM ('PENDING_PAYMENT', 'CONFIRMED', 'CANCELL
 CREATE TABLE reservations (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
-    user_id VARCHAR(20) NOT NULL,
+    account_id VARCHAR(20) NOT NULL,
     machine_id INT NOT NULL,
     machine_type machine_type NOT NULL,
 
@@ -34,8 +34,8 @@ CREATE TABLE reservations (
         WHERE (status IN ('PENDING_PAYMENT', 'CONFIRMED'))
 );
 	
-CREATE INDEX idx_reservations_user_status_start
-    ON reservations (user_id, status, start_time DESC);
+CREATE INDEX idx_reservations_account_status_start
+    ON reservations (account_id, status, start_time DESC);
 
 CREATE INDEX idx_reservations_machine_status_start
     ON reservations (machine_id, status, start_time DESC);

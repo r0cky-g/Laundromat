@@ -21,8 +21,8 @@ public class Reservation {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(name = "user_id", nullable = false, length = 20)
-	private String userId;
+	@Column(name = "account_id", nullable = false, length = 20)
+	private String accountId;
 	
 	@Column(name = "machine_id", nullable = false)
 	private int machineId;
@@ -69,12 +69,12 @@ public class Reservation {
 		this.id = id;
 	}
 
-	public String getUserId() {
-		return userId;
+	public String getAccountId() {
+		return accountId;
 	}
 
-	public void setUserId(String userId) {
-		this.userId = userId;
+	public void setAccountId(String accountId) {
+		this.accountId = accountId;
 	}
 
 	public int getMachineId() {

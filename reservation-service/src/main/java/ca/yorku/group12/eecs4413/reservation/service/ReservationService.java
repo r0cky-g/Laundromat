@@ -50,7 +50,7 @@ public class ReservationService {
 	
 	// Not @Transactional: the machine lookup is an HTTP call and must not hold a DB connection.
     // saveAndFlush runs in its own short transaction inside the repository.
-    public ReservationResponse createReservation(String userId, CreateReservationRequest req) {
+    public ReservationResponse createReservation(String accountId, CreateReservationRequest req) {
         validateTimes(req);
 
         MachineViewDTO machine = machineClient.findById(req.getMachineId())
@@ -62,7 +62,7 @@ public class ReservationService {
         Price price = pricing.quote(req.getStartTime(), req.getEndTime());
 
         Reservation r = new Reservation();
-        r.setUserId(userId);                         
+        r.setAccountId(accountId);                         
         r.setMachineId(machine.getId());
         r.setMachineType(machine.getType());          
         r.setStartTime(req.getStartTime());

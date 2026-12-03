@@ -56,7 +56,7 @@ public class ReservationService {
 	}
 	
 	// Not @Transactional: the machine lookup is an HTTP call and must not hold a DB connection.
-    // saveAndFlush runs in its own short transaction inside the repository.
+	// saveAndFlush runs in its own short transaction inside the repository.
     public ReservationResponse createReservation(String accountId, CreateReservationRequest req) {
         validateTimes(req);
 

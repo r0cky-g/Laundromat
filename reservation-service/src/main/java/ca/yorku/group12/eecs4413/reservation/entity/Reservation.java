@@ -21,7 +21,7 @@ public class Reservation {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(name = "user_id", nullable = false)
+	@Column(name = "user_id", nullable = false, length = 20)
 	private String userId;
 	
 	@Column(name = "machine_id", nullable = false)
@@ -44,7 +44,7 @@ public class Reservation {
 	@Column(name = "total", nullable = false, precision = 10, scale = 2)
 	private BigDecimal total;
 	
-	@Column(name = "currency", nullable = false)
+	@Column(name = "currency", nullable = false, length = 3)
 	private String currency;
 
     @Column(name = "start_time", nullable = false)

@@ -26,11 +26,6 @@ public class ReservationController {
 	public ReservationController(ReservationService reserveService) {
 		this.reserveService = reserveService;
 	}
-
-	@GetMapping("/machine/{machineId}/schedule")
-	public ResponseEntity<List<MachineReservationDTO>> getMachineSchedule(@PathVariable @Min(1) int machineId) {
-		return ResponseEntity.ok(reserveService.getMachineSchedule(machineId));
-	}
 	
 	@PostMapping("/reserve")
     public ResponseEntity<ReservationResponse> reserve(@Valid @RequestBody CreateReservationRequest req, Authentication auth) {
@@ -38,5 +33,15 @@ public class ReservationController {
         
 		return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
+	
+	@GetMapping("/machine/{machineId}/schedule")
+	public ResponseEntity<List<MachineReservationDTO>> getMachineSchedule(@PathVariable @Min(1) int machineId) {
+		return ResponseEntity.ok(reserveService.getMachineSchedule(machineId));
+	}
+	
+	@GetMapping("/{id}")
+	public ReservationResponse getUserReservation(@PathVariable long id, Authentication auth) {
+	    return reserveService.getUserReservation(id, auth.getName());
+	}
 	
 }

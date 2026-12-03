@@ -48,6 +48,13 @@ public class ReservationService {
 		return reserveMap.machineReservetoDtoList(reservations);
 	}
 	
+	public ReservationResponse getUserReservation(long id, String accountId) {
+	    return reserveRepo.findById(id)
+	            .filter(r -> r.getAccountId().equals(accountId))
+	            .map(reserveMap::toResponse)
+	            .orElseThrow(() -> new NotFoundException("Reservation not found"));
+	}
+	
 	// Not @Transactional: the machine lookup is an HTTP call and must not hold a DB connection.
     // saveAndFlush runs in its own short transaction inside the repository.
     public ReservationResponse createReservation(String accountId, CreateReservationRequest req) {

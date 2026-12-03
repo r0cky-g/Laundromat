@@ -8,7 +8,7 @@ public class MachineViewDTO {
 	
     private int id;
     private MachineType type;
-    private String status;
+    private MachineStatus status;
 	
     public int getId() {
 		return id;
@@ -25,12 +25,12 @@ public class MachineViewDTO {
     public void setType(MachineType type) {
 		this.type = type;
 	}
-	
-    public String getStatus() {
+
+	public MachineStatus getStatus() {
 		return status;
 	}
-	
-    public void setStatus(String status) {
+
+	public void setStatus(MachineStatus status) {
 		this.status = status;
-	}       
+	}
 }

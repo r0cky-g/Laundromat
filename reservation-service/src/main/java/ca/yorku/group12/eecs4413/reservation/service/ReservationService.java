@@ -41,7 +41,7 @@ public class ReservationService {
 		this.machineClient = machineClient;
 		this.pricing = pricing;
 	}
-
+	
 	public List<MachineReservationDTO> getMachineSchedule(int machineId) {
 		List<Reservation> reservations = reserveRepo.findByMachineIdAndStatusOrderByStartTimeDesc(machineId, ReservationStatus.CONFIRMED);
 
@@ -89,6 +89,15 @@ public class ReservationService {
             throw e;
         }
     }
+    
+	public void confirmAfterPayment(long id) {
+	    if (reserveRepo.confirmIfPending(id) == 0) {
+	        Reservation r = reserveRepo.findById(id)
+	                .orElseThrow(() -> new NotFoundException("Reservation not found"));
+	        if (r.getStatus() != ReservationStatus.CONFIRMED)   // already confirmed is fine
+	            throw new ConflictException("Reservation is " + r.getStatus());
+	    }
+	}
     
     private void validateTimes(CreateReservationRequest req) {
         Instant start = req.getStartTime();

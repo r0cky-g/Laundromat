@@ -1,0 +1,48 @@
+.assistant-page {
+  max-width: 50rem;
+}
+
+.assistant-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  border: 0;
+  min-inline-size: 0;
+  margin-bottom: var(--space-4);
+}
+
+.assistant-topics legend {
+  margin-bottom: var(--space-2);
+}
+
+.assistant-messages {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.assistant-messages:not(:empty) {
+  margin-bottom: var(--space-6);
+}
+
+.assistant-message {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: #e4f2fc;
+  overflow-wrap: anywhere;
+}
+
+.assistant-message--question {
+  background: var(--color-bg-subtle);
+}
+
+.assistant-message p {
+  white-space: pre-wrap;
+}
+
+#ask-assistant {
+  margin-top: var(--space-4);
+}
+
+#assistant-status:not(:empty) {
+  margin-top: var(--space-2);
+}

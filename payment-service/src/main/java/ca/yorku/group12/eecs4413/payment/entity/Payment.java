@@ -33,7 +33,7 @@ public class Payment {
 	private BigDecimal amount;
 	
 	@Column(name = "currency", nullable = false, length = 3)
-	private String currency = "CAD";
+	private String currency;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)

@@ -1,8 +1,7 @@
 package ca.yorku.group12.eecs4413.reservation.entity;
 
 import java.math.BigDecimal;
-import java.time.OffsetDateTime;
-
+import java.time.Instant;
 import org.hibernate.annotations.JdbcType;
 import org.hibernate.dialect.type.PostgreSQLEnumJdbcType;
 import jakarta.persistence.Column;
@@ -37,10 +36,10 @@ public class Reservation {
 	private BigDecimal subtotal;
 	
 	@Column(name = "tax_rate", nullable = false)
-	private int tax_rate;
+	private int taxRate;
 	
 	@Column(name = "tax_amount", nullable = false, precision = 10, scale = 2)
-	private BigDecimal tax_amount;
+	private BigDecimal taxAmount;
 	
 	@Column(name = "total", nullable = false, precision = 10, scale = 2)
 	private BigDecimal total;
@@ -49,10 +48,10 @@ public class Reservation {
 	private String currency;
 
     @Column(name = "start_time", nullable = false)
-    private OffsetDateTime startTime;
+    private Instant startTime;
 
     @Column(name = "end_time", nullable = false)
-    private OffsetDateTime endTime;
+    private Instant endTime;
 
 	@Enumerated(EnumType.STRING)
 	@JdbcType(PostgreSQLEnumJdbcType.class)
@@ -60,7 +59,7 @@ public class Reservation {
 	private ReservationStatus status;
     
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
-    private OffsetDateTime createdAt;
+    private Instant createdAt;
 
 	public Long getId() {
 		return id;
@@ -102,20 +101,20 @@ public class Reservation {
 		this.subtotal = subtotal;
 	}
 
-	public int getTax_rate() {
-		return tax_rate;
+	public int getTaxRate() {
+		return taxRate;
 	}
 
-	public void setTax_rate(int tax_rate) {
-		this.tax_rate = tax_rate;
+	public void setTaxRate(int taxRate) {
+		this.taxRate = taxRate;
 	}
 
-	public BigDecimal getTax_amount() {
-		return tax_amount;
+	public BigDecimal getTaxAmount() {
+		return taxAmount;
 	}
 
-	public void setTax_amount(BigDecimal tax_amount) {
-		this.tax_amount = tax_amount;
+	public void setTaxAmount(BigDecimal taxAmount) {
+		this.taxAmount = taxAmount;
 	}
 
 	public BigDecimal getTotal() {
@@ -134,19 +133,19 @@ public class Reservation {
 		this.currency = currency;
 	}
 
-	public OffsetDateTime getStartTime() {
+	public Instant getStartTime() {
 		return startTime;
 	}
 
-	public void setStartTime(OffsetDateTime startTime) {
+	public void setStartTime(Instant startTime) {
 		this.startTime = startTime;
 	}
 
-	public OffsetDateTime getEndTime() {
+	public Instant getEndTime() {
 		return endTime;
 	}
 
-	public void setEndTime(OffsetDateTime endTime) {
+	public void setEndTime(Instant endTime) {
 		this.endTime = endTime;
 	}
 
@@ -158,11 +157,11 @@ public class Reservation {
 		this.status = status;
 	}
 
-	public OffsetDateTime getCreatedAt() {
+	public Instant getCreatedAt() {
 		return createdAt;
 	}
 
-	public void setCreatedAt(OffsetDateTime createdAt) {
+	public void setCreatedAt(Instant createdAt) {
 		this.createdAt = createdAt;
 	}
 }

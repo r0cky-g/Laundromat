@@ -1,25 +1,25 @@
 package ca.yorku.group12.eecs4413.reservation.dto;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 
 public class MachineReservationDTO {
 	
-	private OffsetDateTime startTime;
-	private OffsetDateTime endTime;
+	private Instant startTime;
+	private Instant endTime;
 	
-	public OffsetDateTime getStartTime() {
+	public Instant getStartTime() {
 		return startTime;
 	}
 	
-	public void setStartTime(OffsetDateTime startTime) {
+	public void setStartTime(Instant startTime) {
 		this.startTime = startTime;
 	}
 	
-	public OffsetDateTime getEndTime() {
+	public Instant getEndTime() {
 		return endTime;
 	}
 	
-	public void setEndTime(OffsetDateTime endTime) {
+	public void setEndTime(Instant endTime) {
 		this.endTime = endTime;
 	}
 }

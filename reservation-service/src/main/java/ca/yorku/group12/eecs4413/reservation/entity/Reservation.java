@@ -65,10 +65,6 @@ public class Reservation {
 		return id;
 	}
 
-	public void setId(Long id) {
-		this.id = id;
-	}
-
 	public String getAccountId() {
 		return accountId;
 	}
@@ -159,9 +155,5 @@ public class Reservation {
 
 	public Instant getCreatedAt() {
 		return createdAt;
-	}
-
-	public void setCreatedAt(Instant createdAt) {
-		this.createdAt = createdAt;
 	}
 }

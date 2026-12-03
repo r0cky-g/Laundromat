@@ -13,29 +13,21 @@ import ca.yorku.group12.eecs4413.payment.exception.Exceptions.ConflictException;
 import ca.yorku.group12.eecs4413.payment.exception.Exceptions.ServiceUnavailableException;
 
 /**
- * Asks the Reservation Service whether a reservation exists (FR-33).
- * Switched off by default (reservation.validation.enabled=false) until the Reservation Service
- * has a GET /api/reservations/{id} endpoint.
+ * Client used to connect to reservation-service
  */
 @Component
 public class ReservationClient {
 
-	private final boolean enabled;
 	private final RestClient http;
 	private final String internalReserveKey;
 
-	public ReservationClient(@Value("${reservation.validation.enabled}") boolean enabled,
-							 @Value("${reservation.service.url}") String baseUrl, @Value("${internal.reserve.api-key}") String internalReserveKey) {
-		this.enabled = enabled;
+	public ReservationClient(@Value("${reservation.service.url}") String baseUrl, @Value("${internal.reserve.api-key}") String internalReserveKey) {
 		this.http = RestClient.builder().baseUrl(baseUrl).build();
 		this.internalReserveKey = internalReserveKey;
 	}
 	
 	// Returns the reservation, or null if it doesn't exist (or isn't the caller's). */
 	public ReservationViewDTO get(Long reservationId, String bearerToken) {
-	    if (!enabled) {
-	        return stub(reservationId);
-	    }
 	    try {
 	        return http.get()
 	                .uri("/api/reservations/{id}", reservationId)
@@ -56,9 +48,6 @@ public class ReservationClient {
 	}
 	
 	public void confirm(Long reservationId) {
-	    if (!enabled) {
-	        return;
-	    }
 	    try {
 	        http.post()
 	                .uri("/internal/reservations/{id}/confirm", reservationId)
@@ -77,14 +66,5 @@ public class ReservationClient {
 	    } catch (RestClientException e) {
 	        throw new ServiceUnavailableException("Reservation service is unavailable", e);
 	    }
-	}
-	
-	private ReservationViewDTO stub(Long reservationId) {
-	    ReservationViewDTO r = new ReservationViewDTO();
-	    r.setId(reservationId);
-	    r.setStatus("PENDING_PAYMENT");
-	    r.setTotal(new BigDecimal("5.65"));    // arbitrary placeholder
-	    r.setCurrency("CAD");
-	    return r;
 	}
 }

@@ -35,7 +35,7 @@ class PaymentServiceTest {
 	@BeforeEach
 	void setUp() {
 		// Default fake behaviour: every reservation exists, and saving returns the same object.
-		when(reservations.exists(any(), any())).thenReturn(true);
+		// when(reservations.exists(any(), any())).thenReturn(true); exists not longer exists need to change test
 		when(repo.saveAndFlush(any(Payment.class))).thenAnswer(i -> i.getArgument(0));
 		when(repo.save(any(Payment.class))).thenAnswer(i -> i.getArgument(0));
 	}
@@ -77,7 +77,7 @@ class PaymentServiceTest {
 
 	@Test
 	void missingReservationIs404() {
-		when(reservations.exists(any(), any())).thenReturn(false);
+		// when(reservations.exists(any(), any())).thenReturn(false); exists not longer exists need to change test
 		assertThrows(NotFoundException.class, () -> service.createPayment("C1001", req("SUCCESS"), "t"));
 	}
 

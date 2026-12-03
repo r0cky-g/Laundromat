@@ -21,7 +21,7 @@ public class InternalReservationController {
 	private final ReservationService reserveService;
     private final String internalReserveKey;
 
-    public InternalReservationController(ReservationService reserveService, @Value("${internal.reserve-api-key}") String internalReserveKey) {
+    public InternalReservationController(ReservationService reserveService, @Value("${internal.reserve.api-key}") String internalReserveKey) {
         this.reserveService = reserveService;
         this.internalReserveKey = internalReserveKey;
     }

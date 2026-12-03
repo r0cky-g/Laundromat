@@ -33,7 +33,7 @@ public class Payment {
 	private BigDecimal amount;
 	
 	@Column(name = "currency", nullable = false, length = 3)
-	private String currency;
+	private String currency = "CAD";
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
@@ -59,6 +59,8 @@ public class Payment {
 	public void setReservationId(Long reservationId) { this.reservationId = reservationId; }
 	public BigDecimal getAmount() { return amount; }
 	public void setAmount(BigDecimal amount) { this.amount = amount; }
+	public String getCurrency() { return currency; }
+	public void setCurrency(String currency) { this.currency = currency; }
 	public PaymentStatus getStatus() { return status; }
 	public void setStatus(PaymentStatus status) { this.status = status; }
 	public LocalDateTime getCreatedAt() { return createdAt; }

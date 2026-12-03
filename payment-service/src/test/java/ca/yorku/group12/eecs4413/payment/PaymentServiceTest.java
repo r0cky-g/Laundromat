@@ -40,11 +40,10 @@ class PaymentServiceTest {
 		when(repo.save(any(Payment.class))).thenAnswer(i -> i.getArgument(0));
 	}
 
-	/** Builds a request for reservation 1001, amount 12.50, with the given outcome. */
+	/** Builds a request for reservation 1001, with the given outcome. */
 	private PaymentRequest req(String outcome) {
 		PaymentRequest r = new PaymentRequest();
 		r.setReservationId(1001L);
-		r.setAmount(new BigDecimal("12.50"));
 		r.setSimulatedOutcome(outcome);
 		return r;
 	}

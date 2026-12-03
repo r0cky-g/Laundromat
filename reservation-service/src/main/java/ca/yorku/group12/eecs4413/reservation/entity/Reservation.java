@@ -33,13 +33,20 @@ public class Reservation {
     @Column(name = "machine_type", nullable = false, columnDefinition = "machine_type")
 	private MachineType machineType;
 	
-	@Column(name = "cost", nullable = false, precision = 10, scale = 2)
-	private BigDecimal cost;
+	@Column(name = "subtotal", nullable = false, precision = 10, scale = 2)
+	private BigDecimal subtotal;
 	
-	@Enumerated(EnumType.STRING)
-	@JdbcType(PostgreSQLEnumJdbcType.class)
-	@Column(name = "status", nullable = false, columnDefinition = "reservation_status")
-	private ReservationStatus status;
+	@Column(name = "tax_rate", nullable = false)
+	private int tax_rate;
+	
+	@Column(name = "tax_amount", nullable = false, precision = 10, scale = 2)
+	private BigDecimal tax_amount;
+	
+	@Column(name = "total", nullable = false, precision = 10, scale = 2)
+	private BigDecimal total;
+	
+	@Column(name = "currency", nullable = false)
+	private String currency;
 
     @Column(name = "start_time", nullable = false)
     private OffsetDateTime startTime;
@@ -47,6 +54,11 @@ public class Reservation {
     @Column(name = "end_time", nullable = false)
     private OffsetDateTime endTime;
 
+	@Enumerated(EnumType.STRING)
+	@JdbcType(PostgreSQLEnumJdbcType.class)
+	@Column(name = "status", nullable = false, columnDefinition = "reservation_status")
+	private ReservationStatus status;
+    
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -82,20 +94,44 @@ public class Reservation {
 		this.machineType = machineType;
 	}
 
-	public BigDecimal getCost() {
-		return cost;
+	public BigDecimal getSubtotal() {
+		return subtotal;
 	}
 
-	public void setCost(BigDecimal cost) {
-		this.cost = cost;
+	public void setSubtotal(BigDecimal subtotal) {
+		this.subtotal = subtotal;
 	}
 
-	public ReservationStatus getStatus() {
-		return status;
+	public int getTax_rate() {
+		return tax_rate;
 	}
 
-	public void setStatus(ReservationStatus status) {
-		this.status = status;
+	public void setTax_rate(int tax_rate) {
+		this.tax_rate = tax_rate;
+	}
+
+	public BigDecimal getTax_amount() {
+		return tax_amount;
+	}
+
+	public void setTax_amount(BigDecimal tax_amount) {
+		this.tax_amount = tax_amount;
+	}
+
+	public BigDecimal getTotal() {
+		return total;
+	}
+
+	public void setTotal(BigDecimal total) {
+		this.total = total;
+	}
+
+	public String getCurrency() {
+		return currency;
+	}
+
+	public void setCurrency(String currency) {
+		this.currency = currency;
 	}
 
 	public OffsetDateTime getStartTime() {
@@ -112,6 +148,14 @@ public class Reservation {
 
 	public void setEndTime(OffsetDateTime endTime) {
 		this.endTime = endTime;
+	}
+
+	public ReservationStatus getStatus() {
+		return status;
+	}
+
+	public void setStatus(ReservationStatus status) {
+		this.status = status;
 	}
 
 	public OffsetDateTime getCreatedAt() {

@@ -9,11 +9,17 @@ CREATE TABLE reservations (
     user_id VARCHAR(20) NOT NULL,
     machine_id INT NOT NULL,
     machine_type machine_type NOT NULL,
-    cost NUMERIC(10, 2) NOT NULL,
-    status reservation_status NOT NULL,
 
     start_time TIMESTAMPTZ NOT NULL,
     end_time TIMESTAMPTZ NOT NULL,
+
+    subtotal NUMERIC(10, 2) NOT NULL,
+    tax_rate INT NOT NULL,
+    tax_amount NUMERIC(10, 2) NOT NULL,
+    total NUMERIC(10, 2) NOT NULL,
+    currency VARCHAR(3) NOT NULL,
+    
+    status reservation_status NOT NULL,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     

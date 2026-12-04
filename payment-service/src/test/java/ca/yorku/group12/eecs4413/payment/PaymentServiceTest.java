@@ -4,7 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -15,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import ca.yorku.group12.eecs4413.payment.client.ReservationClient;
 import ca.yorku.group12.eecs4413.payment.dto.PaymentRequest;
+import ca.yorku.group12.eecs4413.payment.dto.ReservationViewDTO;
 import ca.yorku.group12.eecs4413.payment.entity.Payment;
 import ca.yorku.group12.eecs4413.payment.entity.PaymentStatus;
 import ca.yorku.group12.eecs4413.payment.exception.Exceptions.ConflictException;
@@ -34,10 +38,20 @@ class PaymentServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		// Default fake behaviour: every reservation exists, and saving returns the same object.
-		// when(reservations.exists(any(), any())).thenReturn(true); exists not longer exists need to change test
+		// Default fake behaviour: reservation 1001 exists and is awaiting payment,
+		// and saving returns the same object.
+		when(reservations.get(any(), any())).thenReturn(reservation("PENDING_PAYMENT"));
 		when(repo.saveAndFlush(any(Payment.class))).thenAnswer(i -> i.getArgument(0));
 		when(repo.save(any(Payment.class))).thenAnswer(i -> i.getArgument(0));
+	}
+	
+	private ReservationViewDTO reservation(String status) {
+		ReservationViewDTO r = new ReservationViewDTO();
+		r.setId(1001L);
+		r.setStatus(status);
+		r.setTotal(new BigDecimal("5.65"));
+		r.setCurrency("CAD");
+		return r;
 	}
 
 	/** Builds a request for reservation 1001, with the given outcome. */
@@ -65,8 +79,8 @@ class PaymentServiceTest {
 	void secondSuccessIsRejected() {
 		when(repo.existsByReservationIdAndStatus(1001L, PaymentStatus.SUCCESS)).thenReturn(true);
 		assertThrows(ConflictException.class, () -> service.createPayment("C1001", req("SUCCESS"), "t"));
+		verify(repo, never()).saveAndFlush(any());
 	}
-
 	@Test
 	void declinedAttemptAllowedEvenIfAlreadyPaid() {
 		when(repo.existsByReservationIdAndStatus(1001L, PaymentStatus.SUCCESS)).thenReturn(true);
@@ -76,8 +90,42 @@ class PaymentServiceTest {
 
 	@Test
 	void missingReservationIs404() {
-		// when(reservations.exists(any(), any())).thenReturn(false); exists not longer exists need to change test
+		when(reservations.get(any(), any())).thenReturn(null);   // overrides the setUp stub
 		assertThrows(NotFoundException.class, () -> service.createPayment("C1001", req("SUCCESS"), "t"));
+		verify(repo, never()).saveAndFlush(any());
+	}
+	
+	@Test
+	void amountAndCurrencyComeFromReservation() {
+		Payment p = service.createPayment("C1001", req("SUCCESS"), "t");
+		assertEquals(new BigDecimal("5.65"), p.getAmount());
+		assertEquals("CAD", p.getCurrency());
+	}
+
+	@Test
+	void successfulPaymentConfirmsReservation() {
+		service.createPayment("C1001", req("SUCCESS"), "t");
+		verify(reservations).confirm(1001L);
+	}
+
+	@Test
+	void declinedPaymentDoesNotConfirmReservation() {
+		service.createPayment("C1001", req("DECLINED"), "t");
+		verify(reservations, never()).confirm(any());
+	}
+
+	@Test
+	void successOnNonPendingReservationIsRejected() {
+		when(reservations.get(any(), any())).thenReturn(reservation("CANCELLED"));
+		assertThrows(ConflictException.class, () -> service.createPayment("C1001", req("SUCCESS"), "t"));
+		verify(repo, never()).saveAndFlush(any());
+	}
+
+	@Test
+	void failedConfirmPropagates() {
+		doThrow(new ConflictException("Reservation is no longer awaiting payment"))
+				.when(reservations).confirm(1001L);
+		assertThrows(ConflictException.class, () -> service.createPayment("C1001", req("SUCCESS"), "t"));
 	}
 
 	@Test

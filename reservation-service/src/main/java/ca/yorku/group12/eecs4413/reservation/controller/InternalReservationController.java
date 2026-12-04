@@ -32,7 +32,9 @@ public class InternalReservationController {
         if (key == null || !MessageDigest.isEqual(
                 key.getBytes(StandardCharsets.UTF_8), internalReserveKey.getBytes(StandardCharsets.UTF_8)))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        
         reserveService.confirmAfterPayment(id);
+        
         return ResponseEntity.noContent().build();
     }
 }

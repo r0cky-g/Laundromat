@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
-
 import ca.yorku.group12.eecs4413.reservation.entity.Reservation;
 import ca.yorku.group12.eecs4413.reservation.entity.ReservationStatus;
 
@@ -21,9 +20,20 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 	@Modifying
 	@Query("""
 	    UPDATE Reservation r
-	       SET r.status = com.example.ReservationStatus.CONFIRMED
+	       SET r.status = ca.yorku.group12.eecs4413.reservation.entity.ReservationStatus.CONFIRMED
 	     WHERE r.id = :id
-	       AND r.status = com.example.ReservationStatus.PENDING_PAYMENT
+	       AND r.status = ca.yorku.group12.eecs4413.reservation.entity.ReservationStatus.PENDING_PAYMENT
 	    """)
 	int confirmIfPending(@Param("id") long id);
+	
+	@Transactional
+	@Modifying
+	@Query("""
+	    UPDATE Reservation r
+	       SET r.status = ca.yorku.group12.eecs4413.reservation.entity.ReservationStatus.CANCELLED
+	     WHERE r.id = :id
+	       AND r.status IN (ca.yorku.group12.eecs4413.reservation.entity.PENDING_PAYMENT,
+	                        ca.yorku.group12.eecs4413.reservation.entity.CONFIRMED)
+	    """)
+	int cancelIfActive(@Param("id") long id);
 }

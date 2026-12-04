@@ -94,9 +94,34 @@ public class ReservationService {
 	    if (reserveRepo.confirmIfPending(id) == 0) {
 	        Reservation r = reserveRepo.findById(id)
 	                .orElseThrow(() -> new NotFoundException("Reservation not found"));
-	        if (r.getStatus() != ReservationStatus.CONFIRMED)   // already confirmed is fine
+	        
+	        if (r.getStatus() != ReservationStatus.CONFIRMED)  
 	            throw new ConflictException("Reservation is " + r.getStatus());
 	    }
+	}
+	
+	public ReservationResponse cancel(long id, String accountId) {
+	    Reservation r = reserveRepo.findById(id)
+	            .filter(x -> x.getAccountId().equals(accountId))        
+	            .orElseThrow(() -> new NotFoundException("Reservation not found"));
+
+	    if (r.getStatus() == ReservationStatus.CANCELLED)
+	        return reserveMap.toResponse(r);                          
+
+	    if (r.getStatus() == ReservationStatus.FINISHED)
+	        throw new ConflictException("Reservation is already finished");
+
+	    if (!r.getStartTime().isAfter(Instant.now()))
+	        throw new ConflictException("Cannot cancel a reservation that has already started");
+
+	    if (reserveRepo.cancelIfActive(id) == 0) {                       
+	        Reservation current = reserveRepo.findById(id).orElseThrow();
+	        
+	        if (current.getStatus() != ReservationStatus.CANCELLED)
+	            throw new ConflictException("Reservation is " + current.getStatus());
+	    }
+	    
+	    return reserveMap.toResponse(reserveRepo.findById(id).orElseThrow());
 	}
     
     private void validateTimes(CreateReservationRequest req) {

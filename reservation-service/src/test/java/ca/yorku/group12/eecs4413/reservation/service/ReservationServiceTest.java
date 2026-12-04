@@ -1,4 +1,4 @@
-package ca.yorku.group12.eecs4413.reservation;
+package ca.yorku.group12.eecs4413.reservation.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 

@@ -33,7 +33,6 @@ public class ReservationService {
     private static final Duration MIN_DURATION = Duration.ofMinutes(30);
     private static final ZoneId ZONE = ZoneId.of("America/Toronto");
 	
-	
 	private final ReservationRepository reserveRepo;
 	private final ReservationMapper reserveMap;
 	private final MachineClient machineClient;

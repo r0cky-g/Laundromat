@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ca.yorku.group12.eecs4413.reservation.dto.MachineReservationDTO;
 import ca.yorku.group12.eecs4413.reservation.dto.request.CreateReservationRequest;
 import ca.yorku.group12.eecs4413.reservation.dto.response.ReservationResponse;
+import ca.yorku.group12.eecs4413.reservation.dto.response.UserReservationsResponse;
 import ca.yorku.group12.eecs4413.reservation.service.ReservationService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -48,6 +49,11 @@ public class ReservationController {
 	@GetMapping("/{id}")
 	public ReservationResponse getUserReservation(@PathVariable long id, Authentication auth) {
 	    return reserveService.getUserReservation(id, auth.getName());
+	}
+	
+	@GetMapping("/myreservations")
+	public UserReservationsResponse listMyReservations(Authentication auth) {
+	    return reserveService.listMyReservations(auth.getName());
 	}
 	
 }

@@ -6,6 +6,9 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import ca.yorku.group12.eecs4413.reservation.client.MachineClient;
@@ -14,6 +17,7 @@ import ca.yorku.group12.eecs4413.reservation.dto.MachineStatus;
 import ca.yorku.group12.eecs4413.reservation.dto.MachineViewDTO;
 import ca.yorku.group12.eecs4413.reservation.dto.request.CreateReservationRequest;
 import ca.yorku.group12.eecs4413.reservation.dto.response.ReservationResponse;
+import ca.yorku.group12.eecs4413.reservation.dto.response.UserReservationsResponse;
 import ca.yorku.group12.eecs4413.reservation.entity.Reservation;
 import ca.yorku.group12.eecs4413.reservation.entity.ReservationStatus;
 import ca.yorku.group12.eecs4413.reservation.exception.BadRequestException;
@@ -53,6 +57,20 @@ public class ReservationService {
 	            .filter(r -> r.getAccountId().equals(accountId))
 	            .map(reserveMap::toResponse)
 	            .orElseThrow(() -> new NotFoundException("Reservation not found"));
+	}
+	
+	public UserReservationsResponse listMyReservations(String accountId) {
+	    Map<ReservationStatus, List<ReservationResponse>> byStatus =
+	            reserveRepo.findByAccountIdOrderByStartTimeDesc(accountId).stream()
+	                    .collect(Collectors.groupingBy(
+	                            Reservation::getStatus,
+	                            Collectors.mapping(reserveMap::toResponse, Collectors.toList())));
+
+	    return new UserReservationsResponse(
+	            byStatus.getOrDefault(ReservationStatus.PENDING_PAYMENT, List.of()),
+	            byStatus.getOrDefault(ReservationStatus.CONFIRMED, List.of()),
+	            byStatus.getOrDefault(ReservationStatus.CANCELLED, List.of()),
+	            byStatus.getOrDefault(ReservationStatus.FINISHED, List.of()));
 	}
 	
 	// Not @Transactional: the machine lookup is an HTTP call and must not hold a DB connection.

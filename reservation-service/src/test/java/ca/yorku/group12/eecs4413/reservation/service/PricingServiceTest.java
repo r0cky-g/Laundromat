@@ -1,15 +1,11 @@
 package ca.yorku.group12.eecs4413.reservation.service;
 
 import static org.junit.jupiter.api.Assertions.*;
-
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
-
 import org.junit.jupiter.api.Test;
-
 import ca.yorku.group12.eecs4413.reservation.model.Price;
-import ca.yorku.group12.eecs4413.reservation.service.PricingService;
 
 class PricingServiceTest {
 

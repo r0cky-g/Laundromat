@@ -35,12 +35,7 @@ import ca.yorku.group12.eecs4413.reservation.exception.NotFoundException;
 import ca.yorku.group12.eecs4413.reservation.mapper.ReservationMapper;
 import ca.yorku.group12.eecs4413.reservation.model.Price;
 import ca.yorku.group12.eecs4413.reservation.repository.ReservationRepository;
-import ca.yorku.group12.eecs4413.reservation.service.PricingService;
-import ca.yorku.group12.eecs4413.reservation.service.ReservationService;
 
-// add imports for your own classes: Reservation, ReservationStatus, ReservationResponse,
-// UserReservationsResponse, CreateReservationRequest, MachineViewDTO, MachineStatus,
-// MachineReservationDTO, Price, and your exceptions
 
 class ReservationServiceTest {
 

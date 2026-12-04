@@ -49,7 +49,7 @@ public class ReservationClient {
 	
 	public void confirm(Long reservationId) {
 	    try {
-	        http.post()
+	        http.patch()
 	                .uri("/internal/reservations/{id}/confirm", reservationId)
 	                .header("X-Internal-Key", internalReserveKey)
 	                .exchange((request, response) -> {

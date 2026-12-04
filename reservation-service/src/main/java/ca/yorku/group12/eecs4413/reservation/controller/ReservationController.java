@@ -3,6 +3,7 @@ package ca.yorku.group12.eecs4413.reservation.controller;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -54,6 +55,12 @@ public class ReservationController {
 	@GetMapping("/myreservations")
 	public UserReservationsResponse listMyReservations(Authentication auth) {
 	    return reserveService.listMyReservations(auth.getName());
+	}
+	
+	@GetMapping("/all")
+	@PreAuthorize("hasRole('ADMIN')")
+	public UserReservationsResponse listAll() {
+	    return reserveService.listAllReservations();
 	}
 	
 }

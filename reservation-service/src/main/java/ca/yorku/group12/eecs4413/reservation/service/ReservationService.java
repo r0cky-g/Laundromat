@@ -60,17 +60,11 @@ public class ReservationService {
 	}
 	
 	public UserReservationsResponse listMyReservations(String accountId) {
-	    Map<ReservationStatus, List<ReservationResponse>> byStatus =
-	            reserveRepo.findByAccountIdOrderByStartTimeDesc(accountId).stream()
-	                    .collect(Collectors.groupingBy(
-	                            Reservation::getStatus,
-	                            Collectors.mapping(reserveMap::toResponse, Collectors.toList())));
-
-	    return new UserReservationsResponse(
-	            byStatus.getOrDefault(ReservationStatus.PENDING_PAYMENT, List.of()),
-	            byStatus.getOrDefault(ReservationStatus.CONFIRMED, List.of()),
-	            byStatus.getOrDefault(ReservationStatus.CANCELLED, List.of()),
-	            byStatus.getOrDefault(ReservationStatus.FINISHED, List.of()));
+	    return groupReservations(reserveRepo.findByAccountIdOrderByStartTimeDesc(accountId));
+	}
+	
+	public UserReservationsResponse listAllReservations() {
+	    return groupReservations(reserveRepo.findAllByOrderByStartTimeDesc());
 	}
 	
 	// Not @Transactional: the machine lookup is an HTTP call and must not hold a DB connection.
@@ -142,6 +136,19 @@ public class ReservationService {
 	    return reserveMap.toResponse(reserveRepo.findById(id).orElseThrow());
 	}
     
+	private UserReservationsResponse groupReservations(List<Reservation> reservations) {
+	    Map<ReservationStatus, List<ReservationResponse>> byStatus = reservations.stream()
+	            .collect(Collectors.groupingBy(
+	                    Reservation::getStatus,
+	                    Collectors.mapping(reserveMap::toResponse, Collectors.toList())));
+
+	    return new UserReservationsResponse(
+	            byStatus.getOrDefault(ReservationStatus.PENDING_PAYMENT, List.of()),
+	            byStatus.getOrDefault(ReservationStatus.CONFIRMED, List.of()),
+	            byStatus.getOrDefault(ReservationStatus.CANCELLED, List.of()),
+	            byStatus.getOrDefault(ReservationStatus.FINISHED, List.of()));
+	}
+	
     private void validateTimes(CreateReservationRequest req) {
         Instant start = req.getStartTime();
         Instant end = req.getEndTime();

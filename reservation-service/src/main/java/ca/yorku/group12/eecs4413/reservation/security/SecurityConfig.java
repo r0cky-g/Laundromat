@@ -23,6 +23,7 @@ public class SecurityConfig {
 	            .authorizeHttpRequests(a -> a
 	                .requestMatchers(HttpMethod.GET, "/api/reservations/machine/*/schedule").permitAll()
 	                .requestMatchers("/internal/**").permitAll()   // gated by X-Internal-Key in the controller
+	                .requestMatchers("/api/reservations/all").hasRole("ADMIN")
 	                .anyRequest().authenticated())
 	            .exceptionHandling(e -> e
 	                .authenticationEntryPoint((req, res, ex) ->

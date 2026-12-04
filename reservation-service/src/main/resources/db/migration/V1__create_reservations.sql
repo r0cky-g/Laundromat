@@ -39,3 +39,7 @@ CREATE INDEX idx_reservations_account_status_start
 
 CREATE INDEX idx_reservations_machine_status_start
     ON reservations (machine_id, status, start_time DESC);
+
+CREATE INDEX IF NOT EXISTS idx_reservations_confirmed_end
+    ON reservations (end_time)
+    WHERE status = 'CONFIRMED';

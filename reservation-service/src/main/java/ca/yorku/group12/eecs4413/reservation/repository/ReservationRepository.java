@@ -1,5 +1,6 @@
 package ca.yorku.group12.eecs4413.reservation.repository;
 
+import java.time.Instant;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -38,4 +39,14 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 	                        ca.yorku.group12.eecs4413.reservation.entity.CONFIRMED)
 	    """)
 	int cancelIfActive(@Param("id") long id);
+	
+	@Transactional
+	@Modifying
+	@Query("""
+	    UPDATE Reservation r
+	       SET r.status = ca.yorku.group12.eecs4413.reservation.entity.ReservationStatus.FINISHED
+	     WHERE r.status = ca.yorku.group12.eecs4413.reservation.entity.ReservationStatus.CONFIRMED
+	       AND r.endTime <= :now
+	    """)
+	int finishPast(@Param("now") Instant now);
 }

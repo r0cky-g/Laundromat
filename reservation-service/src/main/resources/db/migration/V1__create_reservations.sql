@@ -43,3 +43,7 @@ CREATE INDEX idx_reservations_machine_status_start
 CREATE INDEX IF NOT EXISTS idx_reservations_confirmed_end
     ON reservations (end_time)
     WHERE status = 'CONFIRMED';
+
+CREATE INDEX IF NOT EXISTS idx_reservations_pending_created
+    ON reservations (created_at)
+    WHERE status = 'PENDING_PAYMENT';

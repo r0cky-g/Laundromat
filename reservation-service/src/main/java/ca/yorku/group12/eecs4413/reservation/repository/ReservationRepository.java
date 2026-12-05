@@ -49,4 +49,14 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 	       AND r.endTime <= :now
 	    """)
 	int finishPast(@Param("now") Instant now);
+	
+	@Transactional
+	@Modifying
+	@Query("""
+	    UPDATE Reservation r
+	       SET r.status = ca.yorku.group12.eecs4413.reservation.entity.ReservationStatus.CANCELLED
+	     WHERE r.status = ca.yorku.group12.eecs4413.reservation.entity.ReservationStatus.PENDING_PAYMENT
+	       AND r.createdAt <= :cutoff
+	    """)
+	int expireStalePending(@Param("cutoff") Instant cutoff);
 }

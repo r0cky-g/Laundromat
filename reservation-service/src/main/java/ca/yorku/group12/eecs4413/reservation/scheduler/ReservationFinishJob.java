@@ -21,6 +21,7 @@ public class ReservationFinishJob {
 	@Scheduled(fixedDelay = 60_000)
 	public void finishPast() {
 		int n = reserveRepo.finishPast(Instant.now());
+		
 		if (n > 0) log.info("Marked {} reservations finished", n);
 	}
 	

@@ -7,39 +7,19 @@ import org.springframework.stereotype.Component;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import org.springframework.scheduling.annotation.Scheduled;
 
 @Component
 public class CycleSimulator {
 
-	private final MachineService machineService;
+    private final MachineService machineService;
 
-	private final ScheduledExecutorService scheduler =
-			Executors.newScheduledThreadPool(2);
+    public CycleSimulator(@Lazy MachineService machineService) {
+        this.machineService = machineService;
+    }
 
-	public CycleSimulator(@Lazy MachineService machineService) {
-		this.machineService = machineService;
-	}
-
-	public void startCycle(int machineId, int duration) {
-		scheduler.schedule(
-				() -> simulateCycle(machineId),
-				duration,
-				TimeUnit.MINUTES);
-	}
-
-	public void simulateCycle(int machineId) {
-		try {
-			completeCycle(machineId);
-		} catch (Exception e) {
-			handleCycleFailure(machineId);
-		}
-	}
-
-	public void completeCycle(int machineId) {
-		machineService.completeCycle(machineId);
-	}
-
-	public void handleCycleFailure(int machineId) {
-		machineService.updateMachineStatus(machineId, MachineStatus.OUT_OF_SERVICE);
-	}
+    @Scheduled(fixedDelay = 1000)
+    public void checkExpiredCycles() {
+        machineService.completeExpiredCycles();
+    }
 }

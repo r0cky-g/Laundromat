@@ -87,18 +87,40 @@ public class ReservationClient {
 		log.debug("Machine {} is {} locally; reservation status is read from its public schedule", machineId, status);
 	}
 
+
 	Optional<List<ReservationWindow>> findSchedule(int machineId) {
 		try {
 			List<ReservationWindow> windows = http.get()
 					.uri("/api/reservations/machine/{machineId}/schedule", machineId)
 					.retrieve()
 					.body(SCHEDULE);
-			return Optional.of(windows == null ? List.of() : windows);
+	
+			if (windows == null) {
+				return Optional.empty();
+			}
+	
+			// Reject malformed reservation data instead of
+			// accidentally treating it as an available machine.
+			boolean invalidWindow = windows.stream().anyMatch(window ->
+					window == null
+					|| window.getStartTime() == null
+					|| window.getEndTime() == null
+					|| !window.getEndTime().isAfter(window.getStartTime()));
+	
+			if (invalidWindow) {
+				log.warn("Invalid reservation schedule for machine {}", machineId);
+				return Optional.empty();
+			}
+	
+			return Optional.of(windows);
+	
 		} catch (RestClientException e) {
-			log.warn("Reservation schedule for machine {} is unavailable: {}", machineId, e.getMessage());
+			log.warn("Reservation schedule for machine {} is unavailable: {}",
+					machineId, e.getMessage());
 			return Optional.empty();
 		}
 	}
+	
 
 	static boolean overlaps(Instant start, Instant end, ReservationWindow window) {
 		if (window == null || window.getStartTime() == null || window.getEndTime() == null) {

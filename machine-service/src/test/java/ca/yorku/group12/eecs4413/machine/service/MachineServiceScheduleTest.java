@@ -42,7 +42,7 @@ class MachineServiceScheduleTest {
 	@BeforeEach
 	void setUp() {
 		machineService = new MachineService(
-				machineRepository, cycleSimulator, reservationClient, cycleCompletionNotifier);
+				machineRepository, reservationClient, cycleCompletionNotifier);
 	}
 
 	@Test

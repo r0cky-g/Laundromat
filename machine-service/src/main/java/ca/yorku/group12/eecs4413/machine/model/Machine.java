@@ -1,3 +1,4 @@
+
 package ca.yorku.group12.eecs4413.machine.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -12,99 +13,113 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "machines")
 public class Machine {
 
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	@Column(name = "machine_id")
-	private Integer machineId;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "machine_id")
+    private Integer machineId;
 
-	@Enumerated(EnumType.STRING)
-	@Column(name = "machine_type")
-	private MachineType machineType;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "machine_type")
+    private MachineType machineType;
 
-	private BigDecimal capacity;
+    @Column(precision = 10, scale = 2)
+    private BigDecimal capacity;
 
-	@Enumerated(EnumType.STRING)
-	private MachineStatus status;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status")
+    private MachineStatus status;
 
-	private String location;
+    private String location;
 
-	@Column(name = "bought_in")
-	private LocalDateTime boughtIn;
+    @Column(name = "bought_in")
+    private LocalDateTime boughtIn;
 
-	public Machine() {
-	}
+    @Column(name = "cycle_ends_at")
+    private Instant cycleEndsAt;
 
-	public Integer getMachineId() {
-		return machineId;
-	}
+    public Machine() {
+    }
 
-	public void setMachineId(Integer machineId) {
-		this.machineId = machineId;
-	}
+    public Integer getMachineId() {
+        return machineId;
+    }
 
-	@JsonProperty("id")
-	public Integer getMachineIdentifier() {
-		return machineId;
-	}
+    public void setMachineId(Integer machineId) {
+        this.machineId = machineId;
+    }
 
-	@JsonProperty("id")
-	public void setMachineIdentifier(Integer id) {
-		this.machineId = id;
-	}
+    @JsonProperty("id")
+    public Integer getMachineIdentifier() {
+        return machineId;
+    }
 
-	public MachineType getMachineType() {
-		return machineType;
-	}
+    @JsonProperty("id")
+    public void setMachineIdentifier(Integer id) {
+        this.machineId = id;
+    }
 
-	public void setMachineType(MachineType machineType) {
-		this.machineType = machineType;
-	}
+    public MachineType getMachineType() {
+        return machineType;
+    }
 
-	@JsonProperty("type")
-	public MachineType getMachineTypeCode() {
-		return machineType;
-	}
+    public void setMachineType(MachineType machineType) {
+        this.machineType = machineType;
+    }
 
-	@JsonProperty("type")
-	public void setMachineTypeCode(MachineType type) {
-		this.machineType = type;
-	}
+    @JsonProperty("type")
+    public MachineType getMachineTypeCode() {
+        return machineType;
+    }
 
-	public BigDecimal getCapacity() {
-		return capacity;
-	}
+    @JsonProperty("type")
+    public void setMachineTypeCode(MachineType type) {
+        this.machineType = type;
+    }
 
-	public void setCapacity(BigDecimal capacity) {
-		this.capacity = capacity;
-	}
+    public BigDecimal getCapacity() {
+        return capacity;
+    }
 
-	public MachineStatus getStatus() {
-		return status;
-	}
+    public void setCapacity(BigDecimal capacity) {
+        this.capacity = capacity;
+    }
 
-	public void setStatus(MachineStatus status) {
-		this.status = status;
-	}
+    public MachineStatus getStatus() {
+        return status;
+    }
 
-	public String getLocation() {
-		return location;
-	}
+    public void setStatus(MachineStatus status) {
+        this.status = status;
+    }
 
-	public void setLocation(String location) {
-		this.location = location;
-	}
+    public String getLocation() {
+        return location;
+    }
 
-	public LocalDateTime getBoughtIn() {
-		return boughtIn;
-	}
+    public void setLocation(String location) {
+        this.location = location;
+    }
 
-	public void setBoughtIn(LocalDateTime boughtIn) {
-		this.boughtIn = boughtIn;
-	}
+    public LocalDateTime getBoughtIn() {
+        return boughtIn;
+    }
+
+    public void setBoughtIn(LocalDateTime boughtIn) {
+        this.boughtIn = boughtIn;
+    }
+
+    public Instant getCycleEndsAt() {
+        return cycleEndsAt;
+    }
+
+    public void setCycleEndsAt(Instant cycleEndsAt) {
+        this.cycleEndsAt = cycleEndsAt;
+    }
 }

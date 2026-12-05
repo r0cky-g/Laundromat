@@ -9,24 +9,78 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
+import java.time.Instant;
 
 @Repository
 public interface MachineRepository extends JpaRepository<Machine, Integer> {
 
-	List<Machine> findByStatus(MachineStatus status);
+    List<Machine> findByStatus(MachineStatus status);
 
-	List<Machine> findByStatusIn(Collection<MachineStatus> statuses);
+    List<Machine> findByStatusIn(Collection<MachineStatus> statuses);
 
-	List<Machine> findByMachineType(MachineType machineType);
+    List<Machine> findByMachineType(MachineType machineType);
 
-	@Modifying
-	@Transactional
-	@Query("""
-			UPDATE Machine m
-			SET m.status = :status
-			WHERE m.machineId = :machineId
-			""")
-	int updateStatus(
-			@Param("machineId") int machineId,
-			@Param("status") MachineStatus status);
+    List<Machine> findByStatusAndCycleEndsAtLessThanEqual(
+            MachineStatus status,
+            Instant time);
+
+@Modifying
+@Transactional
+@Query("""
+        UPDATE Machine m
+        SET m.status = :newStatus,
+        m.cycleEndsAt = :cycleEndsAt
+        WHERE m.machineId = :machineId
+        AND m.status = :expectedStatus
+        """)
+int startCycleIfReserved(
+        @Param("machineId") int machineId,
+        @Param("expectedStatus") MachineStatus expectedStatus,
+        @Param("newStatus") MachineStatus newStatus,
+        @Param("cycleEndsAt") Instant cycleEndsAt);
+
+
+
+@Modifying
+@Transactional
+@Query("""
+        UPDATE Machine m
+        SET m.status = ca.yorku.group12.eecs4413.machine.model.MachineStatus.AVAIL,
+                m.cycleEndsAt = null
+        WHERE m.machineId = :machineId
+        AND m.status = ca.yorku.group12.eecs4413.machine.model.MachineStatus.IN_USE
+        """)
+int completeCycleIfInUse(@Param("machineId") int machineId);
+        
+
+
+@Modifying
+@Transactional
+@Query("""
+        UPDATE Machine m
+        SET m.status = :newStatus,
+            m.cycleEndsAt = null
+        WHERE m.machineId = :machineId
+        AND m.status = :expectedStatus
+        """)
+int updateStatusIfCurrent(
+        @Param("machineId") int machineId,
+        @Param("expectedStatus") MachineStatus expectedStatus,
+        @Param("newStatus") MachineStatus newStatus);
+
+
+
+@Modifying
+@Transactional
+@Query("""
+        DELETE FROM Machine m
+        WHERE m.machineId = :machineId
+        AND m.status NOT IN (
+            ca.yorku.group12.eecs4413.machine.model.MachineStatus.RES,
+            ca.yorku.group12.eecs4413.machine.model.MachineStatus.IN_USE
+        )
+        """)
+int deleteIfNotActive(
+        @Param("machineId") int machineId);
+
 }

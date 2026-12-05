@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/api/machines")
@@ -67,10 +68,27 @@ public class MachineController {
 				: error(HttpStatus.NOT_FOUND, "Machine not found");
 	}
 
+
 	@PostMapping
-	public ResponseEntity<Machine> createMachine(@RequestBody Machine machine) {
+	public ResponseEntity<?> createMachine(@RequestBody Machine machine) {
+	
+		if (machine.getMachineType() == null) {
+			return error(HttpStatus.BAD_REQUEST, "Machine type is required");
+		}
+	
+		if (machine.getCapacity() == null
+				|| machine.getCapacity().compareTo(BigDecimal.ZERO) <= 0) {
+			return error(HttpStatus.BAD_REQUEST, "Capacity must be greater than zero");
+		}
+	
+		if (machine.getLocation() == null
+				|| machine.getLocation().isBlank()) {
+			return error(HttpStatus.BAD_REQUEST, "Location is required");
+		}
+	
 		return ResponseEntity.ok(machineService.createMachine(machine));
 	}
+	
 
 	@DeleteMapping("/{machineId}")
 	public ResponseEntity<?> deleteMachine(@PathVariable int machineId) {
@@ -129,7 +147,8 @@ public class MachineController {
 		if (machine == null) {
 			return error(HttpStatus.NOT_FOUND, "Machine not found");
 		}
-		if (machine.getStatus() == MachineStatus.IN_USE) {
+		if (machine.getStatus() == MachineStatus.IN_USE
+        || machine.getStatus() == MachineStatus.RES) {
 			return error(HttpStatus.BAD_REQUEST, "Cannot report maintenance while a cycle is running");
 		}
 		return machineService.reportMaintenance(machineId)

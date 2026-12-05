@@ -66,8 +66,6 @@ public class ReservationService {
 	    return groupReservations(reserveRepo.findAllByOrderByStartTimeDesc());
 	}
 	
-	// Not @Transactional: the machine lookup is an HTTP call and must not hold a DB connection.
-	// saveAndFlush runs in its own short transaction inside the repository.
     public ReservationResponse createReservation(String accountId, CreateReservationRequest req) {
         validateTimes(req);
 

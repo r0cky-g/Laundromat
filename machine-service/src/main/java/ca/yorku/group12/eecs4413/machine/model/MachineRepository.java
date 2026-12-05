@@ -7,12 +7,17 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 
 @Repository
 public interface MachineRepository extends JpaRepository<Machine, Integer> {
 
 	List<Machine> findByStatus(MachineStatus status);
+
+	List<Machine> findByStatusIn(Collection<MachineStatus> statuses);
+
+	List<Machine> findByMachineType(MachineType machineType);
 
 	@Modifying
 	@Transactional

@@ -3,38 +3,57 @@ package ca.yorku.group12.eecs4413.machine.service;
 import ca.yorku.group12.eecs4413.machine.model.Machine;
 import ca.yorku.group12.eecs4413.machine.model.MachineRepository;
 import ca.yorku.group12.eecs4413.machine.model.MachineStatus;
+import ca.yorku.group12.eecs4413.machine.model.MachineType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @Service
 public class MachineService {
 
+	private static final Logger log = LoggerFactory.getLogger(MachineService.class);
+
 	private final MachineRepository machineRepository;
 	private final CycleSimulator cycleSimulator;
 	private final ReservationClient reservationClient;
+	private final CycleCompletionNotifier cycleCompletionNotifier;
 
 	public MachineService(
 			MachineRepository machineRepository,
 			CycleSimulator cycleSimulator,
-			ReservationClient reservationClient) {
+			ReservationClient reservationClient,
+			CycleCompletionNotifier cycleCompletionNotifier) {
 		this.machineRepository = machineRepository;
 		this.cycleSimulator = cycleSimulator;
 		this.reservationClient = reservationClient;
+		this.cycleCompletionNotifier = cycleCompletionNotifier;
 	}
 
 	public Machine getMachine(int machineId) {
-		return machineRepository.findById(machineId).orElse(null);
+		return machineRepository.findById(machineId).map(this::reconcile).orElse(null);
 	}
 
 	public List<Machine> getAllMachines() {
-		return machineRepository.findAll();
+		return reconcileAll(machineRepository.findAll());
 	}
 
 	public List<Machine> getAvailableMachines() {
-		return machineRepository.findByStatus(MachineStatus.AVAIL);
+		return reconcileAll(machineRepository.findByStatusIn(List.of(MachineStatus.AVAIL, MachineStatus.RES)))
+				.stream()
+				.filter(machine -> machine.getStatus() == MachineStatus.AVAIL)
+				.toList();
+	}
+
+	public List<Machine> getMachinesByType(MachineType machineType) {
+		return reconcileAll(machineRepository.findByMachineType(machineType));
+	}
+
+	public void reconcileWithSchedule() {
+		reconcileAll(machineRepository.findByStatusIn(List.of(MachineStatus.AVAIL, MachineStatus.RES)));
 	}
 
 	public boolean updateMachineStatus(int machineId, MachineStatus status) {
@@ -66,10 +85,10 @@ public class MachineService {
 
 	public boolean checkAvailability(
 			int machineId,
-			LocalDateTime startTime,
-			LocalDateTime endTime) {
+			Instant startTime,
+			Instant endTime) {
 		Machine machine = getMachine(machineId);
-		if (machine == null || machine.getStatus() != MachineStatus.AVAIL) {
+		if (machine == null || !canBook(machine.getStatus())) {
 			return false;
 		}
 		if (startTime == null || endTime == null || !endTime.isAfter(startTime)) {
@@ -104,6 +123,7 @@ public class MachineService {
 		machine.setStatus(MachineStatus.AVAIL);
 		machineRepository.save(machine);
 		reservationClient.notifyReservationUpdate(machineId, MachineStatus.AVAIL.name());
+		cycleCompletionNotifier.notifyCompleted(machineId);
 		return true;
 	}
 
@@ -117,5 +137,39 @@ public class MachineService {
 		machineRepository.save(machine);
 		reservationClient.notifyReservationUpdate(machineId, MachineStatus.MAINTENANCE.name());
 		return true;
+	}
+
+	private List<Machine> reconcileAll(List<Machine> machines) {
+		return machines.stream().map(this::reconcile).toList();
+	}
+
+	private Machine reconcile(Machine machine) {
+		if (machine.getMachineId() == null || !followsSchedule(machine.getStatus())) {
+			return machine;
+		}
+		return reservationClient.reservedNow(machine.getMachineId())
+				.map(reserved -> applyScheduleStatus(machine, reserved))
+				.orElse(machine);
+	}
+
+	private Machine applyScheduleStatus(Machine machine, boolean reserved) {
+		MachineStatus desired = reserved ? MachineStatus.RES : MachineStatus.AVAIL;
+		if (machine.getStatus() == desired) {
+			return machine;
+		}
+		machine.setStatus(desired);
+		Machine saved = machineRepository.save(machine);
+		log.info("Machine {} is {} from the reservation schedule", saved.getMachineId(), desired);
+		return saved;
+	}
+
+	private static boolean followsSchedule(MachineStatus status) {
+		return status == MachineStatus.AVAIL || status == MachineStatus.RES;
+	}
+
+	private static boolean canBook(MachineStatus status) {
+		return status == MachineStatus.AVAIL
+				|| status == MachineStatus.RES
+				|| status == MachineStatus.IN_USE;
 	}
 }

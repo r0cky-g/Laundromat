@@ -1,5 +1,7 @@
 package ca.yorku.group12.eecs4413.machine.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -46,12 +48,32 @@ public class Machine {
 		this.machineId = machineId;
 	}
 
+	@JsonProperty("id")
+	public Integer getMachineIdentifier() {
+		return machineId;
+	}
+
+	@JsonProperty("id")
+	public void setMachineIdentifier(Integer id) {
+		this.machineId = id;
+	}
+
 	public MachineType getMachineType() {
 		return machineType;
 	}
 
 	public void setMachineType(MachineType machineType) {
 		this.machineType = machineType;
+	}
+
+	@JsonProperty("type")
+	public MachineType getMachineTypeCode() {
+		return machineType;
+	}
+
+	@JsonProperty("type")
+	public void setMachineTypeCode(MachineType type) {
+		this.machineType = type;
 	}
 
 	public BigDecimal getCapacity() {

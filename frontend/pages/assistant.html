@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laundry Assistant — Absolute Laundry</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/assistant.css">
+</head>
+<body class="page-wrapper">
+  <div id="navbar-placeholder"></div>
+  <main class="page-main">
+    <div class="container assistant-page">
+      <header class="page-header">
+        <h1 class="page-header__title">Laundry Assistant</h1>
+      </header>
+
+      <section class="card" aria-label="Laundry questions and answers">
+        <div class="card__body">
+          <div class="assistant-messages" id="assistant-messages" role="log" aria-label="Questions and answers"></div>
+          <form id="assistant-form">
+            <fieldset class="assistant-topics">
+              <legend class="form-label">Choose a topic</legend>
+              <button class="btn btn--secondary btn--sm" type="button" data-question="How long does a typical wash cycle take?">Wash time</button>
+              <button class="btn btn--secondary btn--sm" type="button" data-question="How should I dry a wool sweater?">Drying</button>
+              <button class="btn btn--secondary btn--sm" type="button" data-question="What does a crossed-out dryer symbol mean?">Care labels</button>
+              <button class="btn btn--secondary btn--sm" type="button" data-question="Should I treat a coffee stain before washing?">Stain prep</button>
+              <button class="btn btn--secondary btn--sm" type="button" data-question="How do self-service laundromats typically charge for washing and drying?">Fees</button>
+            </fieldset>
+            <div class="form-group">
+              <label class="form-label" for="question">Your question</label>
+              <textarea class="form-textarea" id="question" name="question" maxlength="500" rows="3"
+                placeholder="Should I treat a coffee stain before washing?" required></textarea>
+            </div>
+            <button class="btn btn--primary" id="ask-assistant" type="submit">Send question</button>
+            <p id="assistant-status" class="text-sm" role="status"></p>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+  <div id="footer-placeholder"></div>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/components.js"></script>
+  <script src="../assets/js/assistant.js"></script>
+</body>
+</html>

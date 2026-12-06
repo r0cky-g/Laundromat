@@ -1,0 +1,174 @@
+package ca.yorku.group12.eecs4413.reservation.service;
+
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import ca.yorku.group12.eecs4413.reservation.client.MachineClient;
+import ca.yorku.group12.eecs4413.reservation.dto.MachineReservationDTO;
+import ca.yorku.group12.eecs4413.reservation.dto.MachineStatus;
+import ca.yorku.group12.eecs4413.reservation.dto.MachineViewDTO;
+import ca.yorku.group12.eecs4413.reservation.dto.request.CreateReservationRequest;
+import ca.yorku.group12.eecs4413.reservation.dto.response.ReservationResponse;
+import ca.yorku.group12.eecs4413.reservation.dto.response.UserReservationsResponse;
+import ca.yorku.group12.eecs4413.reservation.entity.Reservation;
+import ca.yorku.group12.eecs4413.reservation.entity.ReservationStatus;
+import ca.yorku.group12.eecs4413.reservation.exception.BadRequestException;
+import ca.yorku.group12.eecs4413.reservation.exception.ConflictException;
+import ca.yorku.group12.eecs4413.reservation.exception.NotFoundException;
+import ca.yorku.group12.eecs4413.reservation.mapper.ReservationMapper;
+import ca.yorku.group12.eecs4413.reservation.model.Price;
+import ca.yorku.group12.eecs4413.reservation.repository.ReservationRepository;
+
+@Service
+public class ReservationService {
+	
+    private static final Duration MIN_DURATION = Duration.ofMinutes(30);
+    private static final ZoneId ZONE = ZoneId.of("America/Toronto");
+	
+	private final ReservationRepository reserveRepo;
+	private final ReservationMapper reserveMap;
+	private final MachineClient machineClient;
+	private final PricingService pricing;
+	
+	public ReservationService(ReservationRepository reserveRepo, ReservationMapper reserveMap, MachineClient machineClient, PricingService pricing) {
+		this.reserveRepo = reserveRepo;
+		this.reserveMap = reserveMap;
+		this.machineClient = machineClient;
+		this.pricing = pricing;
+	}
+	
+	public List<MachineReservationDTO> getMachineSchedule(int machineId) {
+		List<Reservation> reservations = reserveRepo.findByMachineIdAndStatusOrderByStartTimeDesc(machineId, ReservationStatus.CONFIRMED);
+
+		return reserveMap.machineReservetoDtoList(reservations);
+	}
+	
+	public ReservationResponse getUserReservation(long id, String accountId) {
+	    return reserveRepo.findById(id)
+	            .filter(r -> r.getAccountId().equals(accountId))
+	            .map(reserveMap::toResponse)
+	            .orElseThrow(() -> new NotFoundException("Reservation not found"));
+	}
+	
+	public UserReservationsResponse listMyReservations(String accountId) {
+	    return groupReservations(reserveRepo.findByAccountIdOrderByStartTimeDesc(accountId));
+	}
+	
+	public UserReservationsResponse listAllReservations() {
+	    return groupReservations(reserveRepo.findAllByOrderByStartTimeDesc());
+	}
+	
+    public ReservationResponse createReservation(String accountId, CreateReservationRequest req) {
+        validateTimes(req);
+
+        MachineViewDTO machine = machineClient.findById(req.getMachineId())
+                .orElseThrow(() -> new NotFoundException("Machine not found"));
+
+        if (machine.getStatus() != MachineStatus.AVAIL)
+            throw new ConflictException("Machine is not available");
+
+        Price price = pricing.quote(req.getStartTime(), req.getEndTime());
+
+        Reservation r = new Reservation();
+        r.setAccountId(accountId);                         
+        r.setMachineId(machine.getId());
+        r.setMachineType(machine.getType());          
+        r.setStartTime(req.getStartTime());
+        r.setEndTime(req.getEndTime());
+        r.setSubtotal(price.getSubtotal());
+        r.setTaxRate(price.getTaxRate());
+        r.setTaxAmount(price.getTaxAmount());
+        r.setTotal(price.getTotal());
+        r.setCurrency(price.getCurrency());
+        r.setStatus(ReservationStatus.PENDING_PAYMENT);
+
+        try {
+            return reserveMap.toResponse(reserveRepo.saveAndFlush(r));
+        } catch (DataIntegrityViolationException e) {
+            if (isExclusionViolation(e))
+                throw new ConflictException("That time slot is already booked");
+            throw e;
+        }
+    }
+    
+	public void confirmAfterPayment(long id) {
+	    if (reserveRepo.confirmIfPending(id) == 0) {
+	        Reservation r = reserveRepo.findById(id)
+	                .orElseThrow(() -> new NotFoundException("Reservation not found"));
+	        
+	        if (r.getStatus() != ReservationStatus.CONFIRMED)  
+	            throw new ConflictException("Reservation is " + r.getStatus());
+	    }
+	}
+	
+	public ReservationResponse cancel(long id, String accountId) {
+	    Reservation r = reserveRepo.findById(id)
+	            .filter(x -> x.getAccountId().equals(accountId))        
+	            .orElseThrow(() -> new NotFoundException("Reservation not found"));
+
+	    if (r.getStatus() == ReservationStatus.CANCELLED)
+	        return reserveMap.toResponse(r);                          
+
+	    if (r.getStatus() == ReservationStatus.FINISHED)
+	        throw new ConflictException("Reservation is already finished");
+
+	    if (!r.getStartTime().isAfter(Instant.now()))
+	        throw new ConflictException("Cannot cancel a reservation that has already started");
+
+	    if (reserveRepo.cancelIfActive(id) == 0) {                       
+	        Reservation current = reserveRepo.findById(id).orElseThrow();
+	        
+	        if (current.getStatus() != ReservationStatus.CANCELLED)
+	            throw new ConflictException("Reservation is " + current.getStatus());
+	    }
+	    
+	    return reserveMap.toResponse(reserveRepo.findById(id).orElseThrow());
+	}
+    
+	private UserReservationsResponse groupReservations(List<Reservation> reservations) {
+	    Map<ReservationStatus, List<ReservationResponse>> byStatus = reservations.stream()
+	            .collect(Collectors.groupingBy(
+	                    Reservation::getStatus,
+	                    Collectors.mapping(reserveMap::toResponse, Collectors.toList())));
+
+	    return new UserReservationsResponse(
+	            byStatus.getOrDefault(ReservationStatus.PENDING_PAYMENT, List.of()),
+	            byStatus.getOrDefault(ReservationStatus.CONFIRMED, List.of()),
+	            byStatus.getOrDefault(ReservationStatus.CANCELLED, List.of()),
+	            byStatus.getOrDefault(ReservationStatus.FINISHED, List.of()));
+	}
+	
+    private void validateTimes(CreateReservationRequest req) {
+        Instant start = req.getStartTime();
+        Instant end = req.getEndTime();
+
+        if (!end.isAfter(start)) throw new BadRequestException("End time must be after start time");
+        
+        if (start.isBefore(Instant.now())) throw new BadRequestException("Start time must be in the future");
+        
+        if (Duration.between(start, end).compareTo(MIN_DURATION) < 0) throw new BadRequestException("Minimum reservation is 30 minutes");
+        
+        if (!onHalfHour(start) || !onHalfHour(end)) throw new BadRequestException("Reservations must start and end on the hour or half hour");	// Helps keep prices clean
+    }
+
+    private boolean onHalfHour(Instant t) {
+        ZonedDateTime z = t.atZone(ZONE);
+        
+        return z.getMinute() % 30 == 0 && z.getSecond() == 0 && z.getNano() == 0;
+    }
+
+    private boolean isExclusionViolation(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause())
+            if (t instanceof SQLException sql && "23P01".equals(sql.getSQLState())) return true;
+        
+        return false;
+    }
+}

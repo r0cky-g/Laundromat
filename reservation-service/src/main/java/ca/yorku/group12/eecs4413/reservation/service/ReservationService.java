@@ -78,7 +78,7 @@ public class ReservationService {
         MachineViewDTO machine = machineClient.findById(req.getMachineId())
                 .orElseThrow(() -> new NotFoundException("Machine not found"));
 
-        if (machine.getStatus() != MachineStatus.AVAIL)
+        if (machine.getStatus() == MachineStatus.OUT_OF_SERVICE || machine.getStatus() == MachineStatus.MAINTENANCE)
             throw new ConflictException("Machine is not available");
 
         Price price = pricing.quote(req.getStartTime(), req.getEndTime());

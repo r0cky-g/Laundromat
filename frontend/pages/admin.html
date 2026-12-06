@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administration — Absolute Laundry</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/admin.css">
+</head>
+<body class="page-wrapper">
+  <div id="navbar-placeholder"></div>
+  <main class="page-main">
+    <div class="container admin-page">
+      <header class="page-header">
+        <h1 class="page-header__title">Administration</h1>
+        <p class="page-header__subtitle" id="admin-access-status" role="status"></p>
+      </header>
+      <!-- Show these sections after checking the signed-in role. -->
+      <div id="admin-content" class="admin-sections" hidden>
+        <section aria-labelledby="admin-analytics-heading">
+          <div class="admin-section-heading">
+            <h2 id="admin-analytics-heading">Analytics</h2>
+            <button class="btn btn--secondary btn--sm" id="admin-refresh" type="button">Refresh data</button>
+          </div>
+          <dl class="admin-summary" aria-live="polite">
+            <div class="card card__body">
+              <dt>Total machines</dt>
+              <dd id="admin-machines-count">—</dd>
+            </div>
+            <div class="card card__body">
+              <dt>Total reservations</dt>
+              <dd id="admin-reservations-count">—</dd>
+            </div>
+            <div class="card card__body">
+              <dt>Successful payments</dt>
+              <dd id="admin-payments-count">—</dd>
+            </div>
+          </dl>
+        </section>
+        <section aria-labelledby="admin-customers-heading">
+          <div class="admin-section-heading">
+            <h2 id="admin-customers-heading">Customers</h2>
+            <button class="btn btn--secondary btn--sm" id="admin-add-administrator" type="button">Add administrator</button>
+          </div>
+          <p id="admin-customer-action" class="text-sm" role="status"></p>
+          <p id="admin-customers-status" class="text-sm" role="status">Loading customers…</p>
+          <div class="table-wrapper">
+            <table class="table" aria-labelledby="admin-customers-heading">
+              <thead><tr><th scope="col">Account ID</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <tbody id="admin-customers"></tbody>
+            </table>
+          </div>
+        </section>
+        <section aria-labelledby="admin-machines-heading">
+          <h2 id="admin-machines-heading">Machines</h2>
+          <form class="card admin-machine-form" id="admin-machine-form" method="post">
+            <div class="card__header"><h3 class="card__title" id="admin-machine-form-title">Add a machine</h3></div>
+            <div class="card__body admin-form-fields">
+              <div class="form-group">
+                <label class="form-label" for="machineType">Type</label>
+                <select id="machineType" name="machineType" class="form-select">
+                  <option value="W">Washer</option>
+                  <option value="D">Dryer</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="capacity">Capacity (kg)</label>
+                <input id="capacity" name="capacity" class="form-input" type="number" min="0.01" max="999.99" step="0.01" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="location">Location</label>
+                <input id="location" name="location" class="form-input" type="text" maxlength="255" required>
+              </div>
+            </div>
+            <div class="card__footer admin-actions">
+              <button class="btn btn--primary btn--sm" id="admin-machine-submit" type="submit">Add machine</button>
+              <button class="btn btn--secondary btn--sm" id="admin-stop-editing" type="button" hidden>Cancel edit</button>
+            </div>
+          </form>
+          <p id="admin-machine-action" class="text-sm" role="status"></p>
+          <p id="admin-machines-status" class="text-sm" role="status">Loading machines…</p>
+          <div class="table-wrapper">
+            <table class="table" aria-labelledby="admin-machines-heading">
+              <thead><tr><th scope="col">Machine</th><th scope="col">Capacity</th><th scope="col">Location</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <tbody id="admin-machines"></tbody>
+            </table>
+          </div>
+        </section>
+        <section aria-labelledby="admin-reservations-heading">
+          <h2 id="admin-reservations-heading">Reservations</h2>
+          <p id="admin-reservations-status" class="text-sm" role="status">Loading reservations…</p>
+          <div class="table-wrapper">
+            <table class="table" aria-labelledby="admin-reservations-heading">
+              <thead><tr><th scope="col">Reservation</th><th scope="col">Machine</th><th scope="col">Time slot</th><th scope="col">Total with tax</th><th scope="col">Status</th></tr></thead>
+              <tbody id="admin-reservations"></tbody>
+            </table>
+          </div>
+        </section>
+        <section aria-labelledby="admin-payments-heading">
+          <h2 id="admin-payments-heading">Payments</h2>
+          <p id="admin-payment-action" class="text-sm" role="status"></p>
+          <p id="admin-payments-status" class="text-sm" role="status">Loading payments…</p>
+          <div class="table-wrapper">
+            <table class="table" aria-labelledby="admin-payments-heading">
+              <thead><tr><th scope="col">Payment</th><th scope="col">Reservation</th><th scope="col">Account ID</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <tbody id="admin-payments"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+      <dialog class="card admin-dialog" id="admin-cycle-dialog" aria-labelledby="admin-cycle-title">
+        <form id="admin-cycle-form" method="post">
+          <div class="card__header">
+            <h2 class="card__title" id="admin-cycle-title">Start a cycle</h2>
+          </div>
+          <div class="card__body">
+            <div class="form-group">
+              <label class="form-label" for="cycleDuration">Duration (minutes)</label>
+              <input class="form-input" id="cycleDuration" type="number" min="1" max="2147483647" step="1" required>
+            </div>
+            <p id="admin-cycle-status" class="text-sm" role="status"></p>
+          </div>
+          <div class="card__footer">
+            <button class="btn btn--secondary btn--sm" id="admin-cycle-cancel" type="button">Cancel</button>
+            <button class="btn btn--primary btn--sm" id="admin-cycle-submit" type="submit">Start cycle</button>
+          </div>
+        </form>
+      </dialog>
+      <!-- Use one dialog for customer edits and new administrator accounts. -->
+      <dialog class="card admin-dialog" id="admin-account-dialog" aria-labelledby="admin-account-title">
+        <form id="admin-account-form" method="post">
+          <div class="card__header">
+            <h2 class="card__title" id="admin-account-title">Edit customer</h2>
+          </div>
+          <div class="card__body">
+            <div class="form-group">
+              <label class="form-label" for="admin-account-first">First name</label>
+              <input class="form-input" id="admin-account-first" name="firstName" maxlength="100" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="admin-account-last">Last name</label>
+              <input class="form-input" id="admin-account-last" name="lastName" maxlength="100" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="admin-account-email">Email</label>
+              <input class="form-input" id="admin-account-email" name="email" type="email" maxlength="255" required>
+            </div>
+            <div class="form-group" id="admin-account-password-group" hidden>
+              <label class="form-label" for="admin-account-password">Password</label>
+              <input class="form-input" id="admin-account-password" name="password" type="password"
+                autocomplete="new-password" aria-describedby="admin-account-password-hint" disabled>
+              <p id="admin-account-password-hint" class="form-hint">Use at least 8 characters with an uppercase letter, a lowercase letter, and a number.</p>
+            </div>
+            <p id="admin-account-status" class="text-sm" role="status"></p>
+          </div>
+          <div class="card__footer">
+            <button class="btn btn--secondary btn--sm" id="admin-account-cancel" type="button">Cancel</button>
+            <button class="btn btn--primary btn--sm" id="admin-account-submit" type="submit">Save changes</button>
+          </div>
+        </form>
+      </dialog>
+    </div>
+  </main>
+  <div id="footer-placeholder"></div>
+  <script src="../assets/js/api-config.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/components.js"></script>
+  <script src="../assets/js/reservation-details.js"></script>
+  <script src="../assets/js/password.js"></script>
+  <script src="../assets/js/admin-accounts.js"></script>
+  <script src="../assets/js/admin.js"></script>
+</body>
+</html>

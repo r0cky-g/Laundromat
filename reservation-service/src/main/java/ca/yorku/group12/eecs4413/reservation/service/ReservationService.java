@@ -7,10 +7,13 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import ca.yorku.group12.eecs4413.reservation.client.MachineClient;
 import ca.yorku.group12.eecs4413.reservation.dto.MachineReservationDTO;
 import ca.yorku.group12.eecs4413.reservation.dto.MachineStatus;
@@ -37,12 +40,15 @@ public class ReservationService {
 	private final ReservationMapper reserveMap;
 	private final MachineClient machineClient;
 	private final PricingService pricing;
+    private final ApplicationEventPublisher events;
 	
-	public ReservationService(ReservationRepository reserveRepo, ReservationMapper reserveMap, MachineClient machineClient, PricingService pricing) {
+	public ReservationService(ReservationRepository reserveRepo, ReservationMapper reserveMap, MachineClient machineClient, PricingService pricing,
+            ApplicationEventPublisher events) {
 		this.reserveRepo = reserveRepo;
 		this.reserveMap = reserveMap;
 		this.machineClient = machineClient;
 		this.pricing = pricing;
+        this.events = events;
 	}
 	
 	public List<MachineReservationDTO> getMachineSchedule(int machineId) {
@@ -99,17 +105,37 @@ public class ReservationService {
         }
     }
     
-	public void confirmAfterPayment(long id) {
-	    if (reserveRepo.confirmIfPending(id) == 0) {
-	        Reservation r = reserveRepo.findById(id)
-	                .orElseThrow(() -> new NotFoundException("Reservation not found"));
-	        
-	        if (r.getStatus() != ReservationStatus.CONFIRMED)  
-	            throw new ConflictException("Reservation is " + r.getStatus());
-	    }
-	}
+    @Transactional
+    // Confirm a pending reservation once payment succeeds.
+    public void confirmAfterPayment(long id) {
+        int updated = reserveRepo.confirmIfPending(id);
+        Reservation reservation = reserveRepo.findById(id)
+                .orElseThrow(() -> new NotFoundException("Reservation not found"));
+        if (reservation.getStatus() != ReservationStatus.CONFIRMED) {
+            throw new ConflictException("Reservation is " + reservation.getStatus());
+        }
+        if (updated == 1) {
+            events.publishEvent(new ReservationConfirmed(id, reservation.getAccountId(), reservation.getMachineId(),
+                    reservation.getStartTime(), reservation.getEndTime()));
+        }
+    }
+
+    // Use the current slot to find the account for a machine cycle.
+    public Optional<String> findActiveAccountId(int machineId) {
+        Instant now = Instant.now();
+        return reserveRepo.findFirstByMachineIdAndStatusAndStartTimeLessThanEqualAndEndTimeGreaterThanOrderByStartTimeDesc(
+                machineId, ReservationStatus.CONFIRMED, now, now).map(Reservation::getAccountId);
+    }
+
+    public record ReservationConfirmed(long reservationId, String accountId, int machineId,
+            Instant startTime, Instant endTime) {}
 	
-	public ReservationResponse cancel(long id, String accountId) {
+    public record ReservationCancelled(long reservationId, String accountId, int machineId,
+            Instant startTime, Instant endTime) {}
+
+    @Transactional
+    // Check who owns the booking and whether the scheduled time has started.
+    public ReservationResponse cancel(long id, String accountId) {
 	    Reservation r = reserveRepo.findById(id)
 	            .filter(x -> x.getAccountId().equals(accountId))        
 	            .orElseThrow(() -> new NotFoundException("Reservation not found"));
@@ -123,14 +149,17 @@ public class ReservationService {
 	    if (!r.getStartTime().isAfter(Instant.now()))
 	        throw new ConflictException("Cannot cancel a reservation that has already started");
 
-	    if (reserveRepo.cancelIfActive(id) == 0) {                       
-	        Reservation current = reserveRepo.findById(id).orElseThrow();
-	        
-	        if (current.getStatus() != ReservationStatus.CANCELLED)
-	            throw new ConflictException("Reservation is " + current.getStatus());
-	    }
-	    
-	    return reserveMap.toResponse(reserveRepo.findById(id).orElseThrow());
+        int updated = reserveRepo.cancelIfActive(id);
+        Reservation cancelled = reserveRepo.findById(id).orElseThrow();
+        if (cancelled.getStatus() != ReservationStatus.CANCELLED) {
+            throw new ConflictException("Reservation is " + cancelled.getStatus());
+        }
+        if (updated == 1) {
+            events.publishEvent(new ReservationCancelled(id, cancelled.getAccountId(), cancelled.getMachineId(),
+                    cancelled.getStartTime(), cancelled.getEndTime()));
+        }
+
+        return reserveMap.toResponse(cancelled);
 	}
     
 	private UserReservationsResponse groupReservations(List<Reservation> reservations) {

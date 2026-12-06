@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 @RestController
 @RequestMapping("/api/machines")
 public class MachineController {
+    private static final BigDecimal MAX_CAPACITY = new BigDecimal("999.99");
 
 	private final MachineService machineService;
 
@@ -63,32 +64,55 @@ public class MachineController {
 	public ResponseEntity<?> updateMachineStatus(
 			@PathVariable int machineId,
 			@RequestParam MachineStatus status) {
-		return machineService.updateMachineStatus(machineId, status)
-				? ResponseEntity.ok().build()
-				: error(HttpStatus.NOT_FOUND, "Machine not found");
+        if (status == MachineStatus.RES || status == MachineStatus.IN_USE) {
+            return error(HttpStatus.BAD_REQUEST, "Reserved and in-use statuses are set by the cycle or reservation.");
+        }
+        if (machineService.updateMachineStatus(machineId, status)) {
+            return ResponseEntity.ok().build();
+        }
+        return machineService.getMachine(machineId) == null
+                ? error(HttpStatus.NOT_FOUND, "Machine not found")
+                : error(HttpStatus.CONFLICT, "The machine may have an active reservation or cycle.");
 	}
 
 
-	@PostMapping
-	public ResponseEntity<?> createMachine(@RequestBody Machine machine) {
-	
-		if (machine.getMachineType() == null) {
-			return error(HttpStatus.BAD_REQUEST, "Machine type is required");
-		}
-	
-		if (machine.getCapacity() == null
-				|| machine.getCapacity().compareTo(BigDecimal.ZERO) <= 0) {
-			return error(HttpStatus.BAD_REQUEST, "Capacity must be greater than zero");
-		}
-	
-		if (machine.getLocation() == null
-				|| machine.getLocation().isBlank()) {
-			return error(HttpStatus.BAD_REQUEST, "Location is required");
-		}
-	
-		return ResponseEntity.ok(machineService.createMachine(machine));
-	}
-	
+    @PostMapping
+    public ResponseEntity<?> createMachine(@RequestBody Machine machine) {
+        if (machine.getMachineType() == null) {
+            return error(HttpStatus.BAD_REQUEST, "Machine type is required.");
+        }
+        if (!validDetails(machine.getCapacity(), machine.getLocation())) {
+            return error(HttpStatus.BAD_REQUEST, "Enter a location and a capacity from 0.01 to 999.99 kg.");
+        }
+
+        machine.setMachineId(null);
+        machine.setCycleEndsAt(null);
+        machine.setCycleAccountId(null);
+        machine.setLocation(machine.getLocation().strip());
+        if (machine.getStatus() == MachineStatus.RES || machine.getStatus() == MachineStatus.IN_USE) {
+            return error(HttpStatus.BAD_REQUEST, "Choose a status for a machine with no active reservation.");
+        }
+        return ResponseEntity.ok(machineService.createMachine(machine));
+    }
+
+    @PatchMapping("/{machineId}")
+    public ResponseEntity<?> updateMachine(@PathVariable int machineId, @RequestBody MachineDetails details) {
+        if (!validDetails(details.capacity(), details.location())) {
+            return error(HttpStatus.BAD_REQUEST, "Enter a location and a capacity from 0.01 to 999.99 kg.");
+        }
+        return machineService.updateMachineDetails(machineId, details.capacity(), details.location().strip())
+                ? ResponseEntity.noContent().build()
+                : error(HttpStatus.NOT_FOUND, "Machine not found");
+    }
+
+    // Check that the capacity and location fit the database fields.
+    private static boolean validDetails(BigDecimal capacity, String location) {
+        return capacity != null && capacity.signum() > 0 && capacity.compareTo(MAX_CAPACITY) <= 0
+                && capacity.stripTrailingZeros().scale() <= 2
+                && location != null && !location.isBlank() && location.strip().length() <= 255;
+    }
+
+    public record MachineDetails(BigDecimal capacity, String location) {}
 
 	@DeleteMapping("/{machineId}")
 	public ResponseEntity<?> deleteMachine(@PathVariable int machineId) {

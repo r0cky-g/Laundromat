@@ -10,6 +10,7 @@
   margin-bottom: var(--space-4);
 }
 
+/* Show the badge styles together in the preview. */
 .preview-statuses {
   display: flex;
   flex-wrap: wrap;

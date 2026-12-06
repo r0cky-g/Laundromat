@@ -85,7 +85,9 @@ public class PaymentService {
 
 	@Transactional
 	public Payment refundPayment(Long id) {
-		Payment payment = getPayment(id);
+		// Check the payment status while the database row is locked.
+		Payment payment = repo.findForRefund(id)
+				.orElseThrow(() -> new NotFoundException("Payment " + id + " not found"));
 		if (payment.getStatus() != PaymentStatus.SUCCESS) {
 			throw new ConflictException("Only SUCCESS payments can be refunded");
 		}

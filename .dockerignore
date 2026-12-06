@@ -1,0 +1,16 @@
+.git
+.github
+**/.git
+**/.DS_Store
+**/.env
+**/.env.*
+**/.idea
+**/.vscode
+**/target
+**/src/test
+**/*.log
+**/*.pem
+**/*.key
+**/*.p12
+**/application-local.properties
+**/application-secret.properties

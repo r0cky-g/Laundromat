@@ -35,6 +35,7 @@
   background: var(--color-bg-subtle);
 }
 
+/* Keep the line breaks in the reply. */
 .assistant-message p {
   white-space: pre-wrap;
 }

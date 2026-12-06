@@ -51,16 +51,19 @@ function _applyAuthState() {
   const avatarEl   = document.getElementById('nav-avatar');
   const usernameEl = document.getElementById('nav-username');
   const navLinks   = document.getElementById('nav-links');
+  const adminLink  = document.getElementById('nav-admin');
 
   if (!guestEl || !userEl) return;
 
   const loggedIn = typeof auth !== 'undefined' && auth.isLoggedIn();
+  const user = loggedIn ? auth.getUser() : null;
   guestEl.hidden = loggedIn;
   userEl.hidden = !loggedIn;
   if (navLinks) navLinks.hidden = !loggedIn;
+  // Show the admin link only for an administrator.
+  if (adminLink) adminLink.hidden = user?.role !== 'ADMIN';
 
   if (loggedIn) {
-    const user = auth.getUser();
     const name = user?.name || user?.email;
     if (usernameEl) usernameEl.textContent = name || 'User';
     if (avatarEl) avatarEl.textContent = name ? _initials(name) : '?';

@@ -11,7 +11,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -21,21 +20,26 @@ import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
-@CrossOrigin(originPatterns = {
-        "http://localhost:[*]", "http://127.0.0.1:[*]"
-})
 public class LaundryAssistantController {
     private static final Logger LOGGER = LoggerFactory.getLogger(LaundryAssistantController.class);
 
     private static final ZoneId LAUNDRY_TIME_ZONE = ZoneId.of("America/Toronto");
 
+    // Tell Gemini how to answer laundry and pricing questions.
     private static final String INSTRUCTIONS = """
             You are the friendly Absolute Laundry chat assistant. Respond naturally to greetings
             and give concise answers to everyday questions. For laundry questions, give practical
             advice about washing, drying, care labels and basic stain pretreatment before washing.
             Do not imply that the machines offer a special stain-removal service. Recommend following the
             garment care label when it applies. Today's date in Toronto is %s (YYYY-MM-DD).
-            Use that date when asked about today. You cannot access accounts, live machine status
+            Use that date when asked about today. Absolute Laundry charges CAD $5.00 per hour
+            for both washers and dryers, prorated by the reserved minutes, plus 13 percent tax.
+            Reservations must be at least 30 minutes. If asked to book a shorter slot, explain the
+            30-minute minimum and give its price. A 30-minute reservation costs CAD $2.83 and
+            a 60-minute reservation costs CAD $5.65 including tax.
+            For any other estimates, round the subtotal and tax separately to the nearest cent.
+            The total shown on the reservation is the actual charge.
+            You cannot access accounts, live machine status
             or bookings. Never claim to take actions.
             """;
 
@@ -63,6 +67,7 @@ public class LaundryAssistantController {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The assistant is not configured.");
         }
 
+        // Use today's date in Toronto for each request.
         String instructions = INSTRUCTIONS.formatted(LocalDate.now(LAUNDRY_TIME_ZONE));
         try {
             var response = client.post()
@@ -81,6 +86,7 @@ public class LaundryAssistantController {
                 if (content != null && content.parts() != null) {
                     var answer = new StringBuilder();
                     for (var part : content.parts()) {
+                        // Show only the text meant for the user.
                         if (Boolean.TRUE.equals(part.thought()) || part.text() == null || part.text().isBlank()) continue;
                         if (!answer.isEmpty()) answer.append("\n\n");
                         answer.append(part.text().strip());

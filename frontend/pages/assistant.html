@@ -21,13 +21,14 @@
         <div class="card__body">
           <div class="assistant-messages" id="assistant-messages" role="log" aria-label="Questions and answers"></div>
           <form id="assistant-form">
+            <!-- Topic buttons copy a sample question into the form. -->
             <fieldset class="assistant-topics">
               <legend class="form-label">Choose a topic</legend>
               <button class="btn btn--secondary btn--sm" type="button" data-question="How long does a typical wash cycle take?">Wash time</button>
               <button class="btn btn--secondary btn--sm" type="button" data-question="How should I dry a wool sweater?">Drying</button>
               <button class="btn btn--secondary btn--sm" type="button" data-question="What does a crossed-out dryer symbol mean?">Care labels</button>
               <button class="btn btn--secondary btn--sm" type="button" data-question="Should I treat a coffee stain before washing?">Stain prep</button>
-              <button class="btn btn--secondary btn--sm" type="button" data-question="How do self-service laundromats typically charge for washing and drying?">Fees</button>
+              <button class="btn btn--secondary btn--sm" type="button" data-question="How much does it cost to use a washer or dryer at Absolute Laundry?">Fees</button>
             </fieldset>
             <div class="form-group">
               <label class="form-label" for="question">Your question</label>
@@ -42,6 +43,8 @@
     </div>
   </main>
   <div id="footer-placeholder"></div>
+  <script src="../assets/js/api-config.js"></script>
+  <script src="../assets/js/api.js"></script>
   <script src="../assets/js/auth.js"></script>
   <script src="../assets/js/components.js"></script>
   <script src="../assets/js/assistant.js"></script>

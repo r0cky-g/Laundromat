@@ -6,9 +6,11 @@ import ca.yorku.group12.eecs4413.machine.model.MachineStatus;
 import ca.yorku.group12.eecs4413.machine.model.MachineType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.time.Duration;
@@ -22,16 +24,16 @@ public class MachineService {
 
     private final MachineRepository machineRepository;
     private final ReservationClient reservationClient;
-    private final CycleCompletionNotifier cycleCompletionNotifier;
+    private final ApplicationEventPublisher events;
 
 
     public MachineService(
         MachineRepository machineRepository,
         ReservationClient reservationClient,
-        CycleCompletionNotifier cycleCompletionNotifier) {
+        ApplicationEventPublisher events) {
     this.machineRepository = machineRepository;
     this.reservationClient = reservationClient;
-    this.cycleCompletionNotifier = cycleCompletionNotifier;
+    this.events = events;
 }
 
 
@@ -102,6 +104,10 @@ public class MachineService {
     }
 
 
+    public boolean updateMachineDetails(int machineId, BigDecimal capacity, String location) {
+        return machineRepository.updateDetails(machineId, capacity, location) == 1;
+    }
+
     public boolean removeMachine(int machineId) {
         return machineRepository.deleteIfNotActive(machineId) > 0;
     }
@@ -161,48 +167,57 @@ public class MachineService {
             return false;
         }
 
+        // Find the customer whose reservation is active when the cycle starts.
+        var accountId = reservationClient.findActiveAccountId(machineId);
+        if (accountId.isEmpty()) {
+            return false;
+        }
+
         Instant cycleEndsAt = Instant.now().plus(Duration.ofMinutes(duration));
 
         int updated = machineRepository.startCycleIfReserved(
                 machineId,
                 MachineStatus.RES,
                 MachineStatus.IN_USE,
-                cycleEndsAt);
+                cycleEndsAt,
+                accountId.get());
 
         return updated > 0;
     }
 
+    @Transactional
     public void completeExpiredCycles() {
-        List<Machine> expiredMachines =
-                machineRepository.findByStatusAndCycleEndsAtLessThanEqual(
-                        MachineStatus.IN_USE,
-                        Instant.now());
-
-        for (Machine machine : expiredMachines) {
-            completeCycle(machine.getMachineId());
+        Instant cutoff = Instant.now();
+        for (int machineId : machineRepository.findExpiredCycleIds(MachineStatus.IN_USE, cutoff)) {
+            finishCycle(machineId, cutoff);
         }
     }
-
 
     @Transactional
     public boolean completeCycle(int machineId) {
-    
-        int updated = machineRepository.completeCycleIfInUse(machineId);
-    
-        if (updated == 0) {
+        return finishCycle(machineId, null);
+    }
+
+    private boolean finishCycle(int machineId, Instant cutoff) {
+        // Lock the machine in case the timer and an admin finish the cycle together.
+        Machine machine = machineRepository.findForCycleCompletion(machineId).orElse(null);
+        if (machine == null || machine.getStatus() != MachineStatus.IN_USE
+                || (cutoff != null && (machine.getCycleEndsAt() == null || machine.getCycleEndsAt().isAfter(cutoff)))) {
             return false;
         }
-    
-        reservationClient.notifyReservationUpdate(
-                machineId, MachineStatus.AVAIL.name());
-    
-        cycleCompletionNotifier.notifyCompleted(machineId);
-    
+
+        String accountId = machine.getCycleAccountId();
+        machine.setStatus(MachineStatus.AVAIL);
+        machine.setCycleEndsAt(null);
+        machine.setCycleAccountId(null);
+        // Older cycles may have started before we saved an account ID.
+        if (accountId != null) {
+            events.publishEvent(new CycleCompleted(machineId, accountId));
+        }
         return true;
     }
-    
 
-
+    public record CycleCompleted(int machineId, String accountId) {}
 
     public boolean reportMaintenance(int machineId) {
 

@@ -28,6 +28,11 @@
   padding: var(--space-5) var(--space-3);
 }
 
+/* Hide the reserve button when the machine cannot be booked. */
+.machine-reserve[hidden] {
+  display: none;
+}
+
 .machine-icon {
   display: grid;
   place-items: center;

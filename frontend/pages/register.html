@@ -18,30 +18,52 @@
         <div class="card__header account-card__header">
           <h1 id="register-title">Sign up</h1>
         </div>
-        <form class="card__body" method="post">
+        <form class="card__body" id="register-form" method="post">
           <div class="form-group">
-            <label class="form-label" for="name">Full name</label>
-            <input class="form-input" id="name" type="text" autocomplete="name" required>
+            <label class="form-label" for="firstName">First name</label>
+            <input class="form-input" id="firstName" name="firstName" type="text"
+              autocomplete="given-name" maxlength="100" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lastName">Last name</label>
+            <input class="form-input" id="lastName" name="lastName" type="text"
+              autocomplete="family-name" maxlength="100" required>
           </div>
           <div class="form-group">
             <label class="form-label" for="email">Email address</label>
-            <input class="form-input" id="email" type="email" autocomplete="username" required>
+            <input class="form-input" id="email" name="email" type="email"
+              autocomplete="email" maxlength="255" required>
           </div>
           <div class="form-group">
             <label class="form-label" for="password">Password</label>
-            <input class="form-input" id="password" type="password" autocomplete="new-password" required>
+            <input class="form-input" id="password" name="password" type="password" autocomplete="new-password"
+              aria-describedby="password-hint" minlength="8" required>
+            <p class="form-hint" id="password-hint">Use at least 8 characters with an uppercase letter, a lowercase letter, and a number.</p>
           </div>
-          <button class="btn btn--primary btn--full account-card__submit" type="submit" disabled>Sign up</button>
+          <button class="btn btn--primary btn--full account-card__submit" id="register-submit"
+            type="submit" disabled>Sign up</button>
+          <p class="text-sm" id="register-status" role="status"></p>
         </form>
+        <!-- Show the account ID after registration. -->
+        <section class="card__body" id="register-result" aria-labelledby="register-result-title" tabindex="-1" hidden>
+          <h2 class="card__title" id="register-result-title">Account created</h2>
+          <p>Your Account ID is <strong id="new-account-id"></strong>. Save it for future logins.</p>
+          <p>Check your registered email for a copy of your Account ID.</p>
+        </section>
         <div class="card__footer text-sm">
-          <p>Already have an account? <a class="account-card__link" href="./login.html">Log in</a></p>
+          <p><span id="register-login-prompt">Already have an account?</span>
+            <a class="account-card__link" href="./login.html">Log in</a></p>
         </div>
       </section>
     </div>
   </main>
 
   <div id="footer-placeholder"></div>
+  <script src="../assets/js/api-config.js"></script>
+  <script src="../assets/js/api.js"></script>
   <script src="../assets/js/auth.js"></script>
   <script src="../assets/js/components.js"></script>
+  <script src="../assets/js/password.js"></script>
+  <script src="../assets/js/register.js"></script>
 </body>
 </html>

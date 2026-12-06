@@ -21,6 +21,7 @@
   font-size: var(--text-sm);
 }
 
+/* Separate the expanded message from its summary. */
 .notification-list .card__body {
   border-top: 1px solid var(--color-border);
 }

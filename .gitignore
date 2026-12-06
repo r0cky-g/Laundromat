@@ -73,6 +73,8 @@ application-secret.properties
 *.pem
 *.key
 *.p12
+.env.*
+!.env.example
 
 # -----------------------------------------------------------------------------
 # Logs

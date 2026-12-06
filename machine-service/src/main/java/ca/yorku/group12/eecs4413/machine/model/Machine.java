@@ -1,6 +1,7 @@
 
 package ca.yorku.group12.eecs4413.machine.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.persistence.Column;
@@ -43,6 +44,10 @@ public class Machine {
 
     @Column(name = "cycle_ends_at")
     private Instant cycleEndsAt;
+
+    // Keep the account that started the cycle for the completion email.
+    @Column(name = "cycle_account_id", length = 20)
+    private String cycleAccountId;
 
     public Machine() {
     }
@@ -105,6 +110,15 @@ public class Machine {
 
     public void setLocation(String location) {
         this.location = location;
+    }
+
+    @JsonIgnore
+    public String getCycleAccountId() {
+        return cycleAccountId;
+    }
+
+    public void setCycleAccountId(String cycleAccountId) {
+        this.cycleAccountId = cycleAccountId;
     }
 
     public LocalDateTime getBoughtIn() {

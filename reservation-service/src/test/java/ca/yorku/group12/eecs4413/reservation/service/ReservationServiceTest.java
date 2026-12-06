@@ -18,6 +18,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import ca.yorku.group12.eecs4413.reservation.client.MachineClient;
@@ -43,7 +44,8 @@ class ReservationServiceTest {
 	ReservationMapper mapper = mock(ReservationMapper.class);
 	MachineClient machineClient = mock(MachineClient.class);
 	PricingService pricing = mock(PricingService.class);
-	ReservationService service = new ReservationService(repo, mapper, machineClient, pricing);
+    ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+	ReservationService service = new ReservationService(repo, mapper, machineClient, pricing, events);
 
 	// A start time that is in the future and exactly on the hour in UTC,
 	// which is also on the hour in Toronto (whole-hour offsets).
@@ -309,9 +311,11 @@ class ReservationServiceTest {
 	@Test
 	void confirmSucceedsWhenReservationWasPending() {
 		when(repo.confirmIfPending(5L)).thenReturn(1);
+        when(repo.findById(5L)).thenReturn(Optional.of(reservation("C1001", ReservationStatus.CONFIRMED, start)));
 
 		assertDoesNotThrow(() -> service.confirmAfterPayment(5L));
-		verify(repo, never()).findById(anyLong());
+        verify(events).publishEvent(any(ReservationService.ReservationConfirmed.class));
+		verify(repo).findById(5L);
 	}
 
 	@Test
@@ -359,6 +363,7 @@ class ReservationServiceTest {
 
 		assertEquals(ReservationStatus.CANCELLED, resp.getStatus());
 		verify(repo).cancelIfActive(1L);
+        verify(events).publishEvent(any(ReservationService.ReservationCancelled.class));
 	}
 
 	@Test
@@ -384,6 +389,7 @@ class ReservationServiceTest {
 
 		assertEquals(ReservationStatus.CANCELLED, resp.getStatus());
 		verify(repo, never()).cancelIfActive(anyLong());
+        org.mockito.Mockito.verifyNoInteractions(events);
 	}
 
 	@Test

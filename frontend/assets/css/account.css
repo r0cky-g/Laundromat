@@ -24,3 +24,12 @@
   color: var(--color-accent);
   text-decoration: underline;
 }
+
+/* Keep hidden controls out of the form. */
+.account-card [hidden] {
+  display: none;
+}
+
+#request-activation {
+  margin-top: var(--space-3);
+}

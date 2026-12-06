@@ -18,6 +18,7 @@ public class AdminInitializer {
 
         return args -> {
 
+            // Create the first admin account once, when starting with a new database.
             if (!accountRepository.findAllByRole(Role.ADMIN).isEmpty()) {
                 return;
             }
@@ -39,9 +40,8 @@ public class AdminInitializer {
                 AccountStatus.ACTIVE
             );
 
-            accountRepository.save(admin);
-
-            System.out.println("Built-in ADMIN account created. ID: 1000");
+            Account saved = accountRepository.save(admin);
+            System.out.println("Built-in ADMIN account created. ID: " + saved.getAccountID());
         };
     }
 }

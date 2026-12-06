@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My account — Absolute Laundry</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/account.css">
+</head>
+<body class="page-wrapper">
+  <div id="navbar-placeholder"></div>
+  <main class="page-main">
+    <div class="container account-page">
+      <section class="card account-card" aria-labelledby="account-title">
+        <div class="card__header account-card__header">
+          <h1 id="account-title">My account</h1>
+        </div>
+        <div class="card__body">
+          <!-- Show the form after loading the signed-in profile. -->
+          <form id="account-form" method="post" hidden>
+            <p class="text-sm">Account ID <strong id="account-id"></strong></p>
+            <div class="form-group">
+              <label class="form-label" for="firstName">First name</label>
+              <input class="form-input" id="firstName" name="firstName" autocomplete="given-name" maxlength="100" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="lastName">Last name</label>
+              <input class="form-input" id="lastName" name="lastName" autocomplete="family-name" maxlength="100" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="email">Email</label>
+              <input class="form-input" id="email" name="email" type="email" autocomplete="email" maxlength="255" required>
+            </div>
+            <button class="btn btn--primary btn--full account-card__submit" id="account-save" type="submit">Save changes</button>
+          </form>
+          <p class="text-sm" id="account-status" role="status">Loading your profile…</p>
+        </div>
+        <div class="card__footer" id="account-deactivation" hidden>
+          <button class="btn btn--secondary btn--sm" id="account-deactivate" type="button">Deactivate account</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <div id="footer-placeholder"></div>
+  <script src="../assets/js/api-config.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/components.js"></script>
+  <script src="../assets/js/account.js"></script>
+</body>
+</html>

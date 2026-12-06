@@ -17,11 +17,13 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtService jwtService;
+    private final AccountAccessClient accounts;
     private final String[] publicPaths;
 
-    public SecurityConfig(JwtService jwtService,
-                          @Value("${app.security.public-paths}") String[] publicPaths) {
+    public SecurityConfig(JwtService jwtService, AccountAccessClient accounts,
+                          @Value("${app.jwt.public-paths}") String[] publicPaths) {
         this.jwtService = jwtService;
+        this.accounts = accounts;
         this.publicPaths = publicPaths;
     }
 
@@ -37,7 +39,7 @@ public class SecurityConfig {
                 .anyRequest().authenticated())
             .exceptionHandling(e -> e
                 .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-            .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(new JwtAuthFilter(jwtService, accounts), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

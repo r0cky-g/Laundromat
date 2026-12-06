@@ -17,6 +17,7 @@ import ca.yorku.group12.eecs4413.notification.model.Notification;
 @Repository
 public class NotificationRepository {
 
+    // Use the database time when no creation time is provided.
     private static final String INSERT_NOTIFICATION = """
             INSERT INTO notifications (account_id, email, type, subject, message, status, created_at, sent_at)
             VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?)
@@ -29,6 +30,7 @@ public class NotificationRepository {
             ORDER BY created_at DESC, notification_id DESC
             """;
 
+    // Match both IDs so an account can only open its own messages.
     private static final String SELECT_ACCOUNT_NOTIFICATION = """
             SELECT notification_id, account_id, email, type, subject, message, status, created_at, sent_at
             FROM notifications
@@ -60,6 +62,7 @@ public class NotificationRepository {
             statement.setObject(8, notification.sentAt());
             statement.executeUpdate();
 
+            // Return the new ID so the service can update the delivery status.
             try (var keys = statement.getGeneratedKeys()) {
                 if (!keys.next()) {
                     throw new SQLException("No ID was returned for the new notification.");

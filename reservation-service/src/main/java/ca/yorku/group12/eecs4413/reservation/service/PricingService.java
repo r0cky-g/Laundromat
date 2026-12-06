@@ -5,8 +5,11 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 
+import org.springframework.stereotype.Service;
+
 import ca.yorku.group12.eecs4413.reservation.model.Price;
 
+@Service
 public class PricingService {
 	
     private static final BigDecimal HOURLY_RATE = new BigDecimal(5.00);
@@ -15,6 +18,7 @@ public class PricingService {
     private static final BigDecimal MINUTES_PER_HOUR = BigDecimal.valueOf(60);
     private static final BigDecimal ONE_HUNDRED = BigDecimal.valueOf(100);
 
+    // Charge for the reserved minutes and round the tax separately.
     public Price quote(Instant start, Instant end) {
         long minutes = Duration.between(start, end).toMinutes();
 

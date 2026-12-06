@@ -1,0 +1,203 @@
+name: absolute-laundry
+
+# All Spring services share one image and run their own JAR.
+x-backend: &backend
+  image: absolute-laundry-backend:local
+  build:
+    context: .
+    target: backend
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/$$SERVER_PORT"]
+    interval: 5s
+    timeout: 3s
+    retries: 24
+
+x-java: &java
+  JAVA_TOOL_OPTIONS: "-Xms32m -Xmx256m"
+
+x-jwt: &jwt
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the root .env}
+
+x-internal: &internal
+  INTERNAL_RESERVE_API_KEY: ${INTERNAL_RESERVE_API_KEY:?Set INTERNAL_RESERVE_API_KEY in the root .env}
+
+x-reset-key: &reset
+  INTERNAL_ACCOUNT_NOTIFICATION_API_KEY: ${INTERNAL_ACCOUNT_NOTIFICATION_API_KEY:?Set INTERNAL_ACCOUNT_NOTIFICATION_API_KEY in the root .env}
+
+x-postgres: &postgres
+  SPRING_DATASOURCE_USERNAME: laundry_app
+  SPRING_DATASOURCE_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in the root .env}
+
+x-mysql: &mysql
+  SPRING_DATASOURCE_USERNAME: laundry_app
+  SPRING_DATASOURCE_PASSWORD: ${MYSQL_APP_PASSWORD:?Set MYSQL_APP_PASSWORD in the root .env}
+
+services:
+  postgres:
+    image: absolute-laundry-postgres:local
+    build:
+      context: .
+      target: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env}
+      POSTGRES_DB: laundromat
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in the root .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "laundromat"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  mysql:
+    image: absolute-laundry-mysql:local
+    build:
+      context: .
+      target: mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the root .env}
+      MYSQL_DATABASE: laundromat
+      MYSQL_USER: laundry_app
+      MYSQL_PASSWORD: ${MYSQL_APP_PASSWORD:?Set MYSQL_APP_PASSWORD in the root .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  account-service:
+    <<: *backend
+    command: ["/app/account-service.jar"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: [*java, *jwt, *internal, *reset, *postgres]
+      SERVER_PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/laundromat
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_SHOW_SQL: "false"
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in the root .env}
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+
+  machine-service:
+    <<: *backend
+    command: ["/app/machine-service.jar"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: [*java, *jwt, *internal, *mysql]
+      SERVER_PORT: 8083
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/laundromat
+      SPRING_JPA_SHOW_SQL: "false"
+      RESERVATION_SERVICE_URL: http://reservation-service:8084
+      ACCOUNT_SERVICE_URL: http://account-service:8082
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+
+  reservation-service:
+    <<: *backend
+    command: ["/app/reservation-service.jar"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: [*java, *jwt, *internal, *postgres]
+      SERVER_PORT: 8084
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reservation_db
+      MACHINE_SERVICE_URL: http://machine-service:8083
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+
+  payment-service:
+    <<: *backend
+    command: ["/app/payment-service.jar"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: [*java, *jwt, *internal, *postgres]
+      SERVER_PORT: 8085
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payment_db
+      RESERVATION_SERVICE_URL: http://reservation-service:8084
+
+  advancefeature-service:
+    <<: *backend
+    command: ["/app/advancefeature-service.jar"]
+    environment:
+      <<: *java
+      SERVER_PORT: 8086
+      SERVER_ADDRESS: 0.0.0.0
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+
+  notification-service:
+    <<: *backend
+    command: ["/app/notification-service.jar"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: [*java, *jwt, *internal, *reset, *mysql]
+      SERVER_PORT: 8087
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/notification_db
+      ACCOUNT_SERVICE_URL: http://account-service:8082
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-true}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-true}
+
+  api-gateway:
+    <<: *backend
+    command: ["/app/api-gateway.jar"]
+    depends_on:
+      account-service:
+        condition: service_healthy
+      machine-service:
+        condition: service_healthy
+      reservation-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      advancefeature-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    environment:
+      <<: [*java, *jwt]
+      SERVER_PORT: 8081
+      ACCOUNT_SERVICE_URL: http://account-service:8082
+      MACHINE_SERVICE_URL: http://machine-service:8083
+      RESERVATION_SERVICE_URL: http://reservation-service:8084
+      PAYMENT_SERVICE_URL: http://payment-service:8085
+      ADVANCEFEATURE_SERVICE_URL: http://advancefeature-service:8086
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+
+  frontend:
+    image: absolute-laundry-frontend:local
+    build:
+      context: .
+      target: frontend
+    restart: unless-stopped
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+# Keep database data when the containers are restarted.
+volumes:
+  postgres-data:
+  mysql-data:

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Reservations — Absolute Laundry</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/reserve.css">
+</head>
+<body class="page-wrapper">
+  <div id="navbar-placeholder"></div>
+  <main class="page-main">
+    <div class="container reserve-page">
+      <header class="page-header">
+        <h1 class="page-header__title">My Reservations</h1>
+        <p class="page-header__subtitle" id="reservations-status" role="status" tabindex="-1">Loading your reservations…</p>
+        <a class="reserve-back text-sm" href="./machines.html">Find a machine</a>
+      </header>
+
+      <ul class="reserve-layout" id="reservations-list" aria-label="Your reservations"></ul>
+    </div>
+  </main>
+
+  <!-- Copy this card for each booking. -->
+  <template id="reservation-card">
+    <li class="card">
+      <div class="card__header">
+        <h2 class="card__title"></h2>
+        <span class="badge"></span>
+      </div>
+      <dl class="card__body reservation-details">
+        <dt>Reservation</dt><dd class="reservation-number"></dd>
+        <dt>Time slot</dt><dd class="reservation-time"></dd>
+        <dt>Total with tax</dt><dd class="reservation-total"></dd>
+      </dl>
+      <div class="card__footer reservation-actions">
+        <a class="btn btn--sm btn--primary reservation-link">View details</a>
+        <button class="btn btn--sm btn--secondary reservation-cancel" type="button" hidden>Cancel reservation</button>
+      </div>
+    </li>
+  </template>
+
+  <div id="footer-placeholder"></div>
+  <script src="../assets/js/api-config.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/components.js"></script>
+  <script src="../assets/js/reservation-details.js"></script>
+  <script src="../assets/js/reservations.js"></script>
+</body>
+</html>

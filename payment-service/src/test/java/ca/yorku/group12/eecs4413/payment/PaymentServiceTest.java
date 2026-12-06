@@ -129,15 +129,16 @@ class PaymentServiceTest {
 	}
 
 	@Test
+	// Only a successful payment can become refunded.
 	void refundOnlyWorksForSuccess() {
 		Payment declined = new Payment();
 		declined.setStatus(PaymentStatus.DECLINED);
-		when(repo.findById(1L)).thenReturn(Optional.of(declined));
+		when(repo.findForRefund(1L)).thenReturn(Optional.of(declined));
 		assertThrows(ConflictException.class, () -> service.refundPayment(1L));
 
 		Payment ok = new Payment();
 		ok.setStatus(PaymentStatus.SUCCESS);
-		when(repo.findById(2L)).thenReturn(Optional.of(ok));
+		when(repo.findForRefund(2L)).thenReturn(Optional.of(ok));
 		Payment refunded = service.refundPayment(2L);
 		assertEquals(PaymentStatus.REFUNDED, refunded.getStatus());
 		assertNotNull(refunded.getRefundedAt());

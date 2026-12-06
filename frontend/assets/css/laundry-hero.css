@@ -9,6 +9,7 @@
   border-radius: var(--radius-xl);
 }
 
+/* Adjust the navbar colors on the home page. */
 .home .navbar,
 .home .navbar__menu {
   background: #93b5ce;

@@ -1,62 +1,84 @@
 package ca.yorku.group12.eecs4413.account.service;
 
-import org.springframework.stereotype.Service;
-import org.springframework.security.crypto.password.PasswordEncoder;
-
-import ca.yorku.group12.eecs4413.account.dto.RegisterRequest;
-import ca.yorku.group12.eecs4413.account.dto.LoginRequest;
-import ca.yorku.group12.eecs4413.account.dto.AccountResponse;
-
-import ca.yorku.group12.eecs4413.account.entity.Account;
-import ca.yorku.group12.eecs4413.account.entity.Role;
-import ca.yorku.group12.eecs4413.account.entity.AccountStatus;
-
-import ca.yorku.group12.eecs4413.account.repository.AccountRepository;
-import ca.yorku.group12.eecs4413.account.entity.PasswordReset;
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
-import ca.yorku.group12.eecs4413.account.repository.PasswordResetRepository;
-import ca.yorku.group12.eecs4413.account.dto.ResetPasswordRequest;
-import org.springframework.transaction.annotation.Transactional;
 import java.time.OffsetDateTime;
-import java.util.List;
+import java.util.Locale;
+
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import ca.yorku.group12.eecs4413.account.client.AccountNotificationClient;
+import ca.yorku.group12.eecs4413.account.dto.AccountResponse;
+import ca.yorku.group12.eecs4413.account.dto.LoginRequest;
+import ca.yorku.group12.eecs4413.account.dto.RegisterRequest;
+import ca.yorku.group12.eecs4413.account.dto.ResetPasswordRequest;
+import ca.yorku.group12.eecs4413.account.entity.Account;
+import ca.yorku.group12.eecs4413.account.entity.AccountStatus;
+import ca.yorku.group12.eecs4413.account.entity.PasswordReset;
+import ca.yorku.group12.eecs4413.account.entity.Role;
+import ca.yorku.group12.eecs4413.account.repository.AccountRepository;
+import ca.yorku.group12.eecs4413.account.repository.PasswordResetRepository;
 
 @Service
 public class AuthService {
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
     private final PasswordResetRepository passwordResetRepository;
+    private final AccountNotificationClient notifications;
+    private final ApplicationEventPublisher events;
 
-    public AuthService(AccountRepository accountRepository, PasswordResetRepository passwordResetRepository, PasswordEncoder passwordEncoder) {
-
+    public AuthService(AccountRepository accountRepository, PasswordResetRepository passwordResetRepository,
+            PasswordEncoder passwordEncoder, AccountNotificationClient notifications, ApplicationEventPublisher events) {
         this.accountRepository = accountRepository;
         this.passwordResetRepository = passwordResetRepository;
         this.passwordEncoder = passwordEncoder;
+        this.notifications = notifications;
+        this.events = events;
     }
 
     public AccountResponse registerCustomer(RegisterRequest request) {
-        // Check if the email is already registered
-        if (accountRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("An account with this email already exists.");
+        AccountResponse account = register(request, Role.CUSTOMER);
+        // Queue the welcome email after signup succeeds.
+        events.publishEvent(new CustomerRegistered(account.getAccountId(), account.getEmail()));
+        return account;
+    }
+
+    public AccountResponse registerAdministrator(RegisterRequest request) {
+        return register(request, Role.ADMIN);
+    }
+
+    private AccountResponse register(RegisterRequest request, Role role) {
+        validateNewPassword(request.getPassword());
+        String firstName = AccountService.validateName(request.getFirstName());
+        String lastName = AccountService.validateName(request.getLastName());
+        String email = AccountService.validateEmail(request.getEmail());
+        if (accountRepository.existsByEmail(email)) {
+            throw new EmailAlreadyRegisteredException();
         }
 
-        // Hash the customer's password
+        // Hash the password before saving the account.
         String hashedPassword = passwordEncoder.encode(request.getPassword());
 
-        // Create a new Account entity
-        Account account = new Account(
-        request.getFirstName(),
-        request.getLastName(),
-        request.getEmail(),
-        hashedPassword,
-        Role.CUSTOMER,
-        AccountStatus.ACTIVE
-     );
+        Account account = new Account(firstName, lastName, email, hashedPassword, role, AccountStatus.ACTIVE);
 
-        // Save the account to the database
-        Account savedAccount = accountRepository.save(account);
+        Account savedAccount;
+        try {
+            savedAccount = accountRepository.save(account);
+        } catch (DataIntegrityViolationException error) {
+            // Another signup may have saved this email after the first check.
+            if (accountRepository.existsByEmail(email)) {
+                throw new EmailAlreadyRegisteredException();
+            }
+            throw error;
+        }
 
-        // Return an AccountResponse DTO
         return new AccountResponse(
                 savedAccount.getAccountID(),
                 savedAccount.getFirstName(),
@@ -68,102 +90,70 @@ public class AuthService {
         );
     }
 
-
     public AccountResponse login(LoginRequest request) {
+        if (request.getAccountId() == null || request.getPassword() == null) {
+            throw new IllegalArgumentException("Invalid account ID or password.");
+        }
+        Account account = accountRepository.findById(request.getAccountId())
+                .orElseThrow(() -> new IllegalArgumentException("Invalid account ID or password."));
+        if (!passwordEncoder.matches(request.getPassword(), account.getPasswordHash())) {
+            throw new IllegalArgumentException("Invalid account ID or password.");
+        }
+        if (account.getStatus() != AccountStatus.ACTIVE) {
+            throw new InactiveAccountException(account.getStatus());
+        }
 
-    // Find the account using the account ID
-    Account account = accountRepository.findById(request.getAccountId())
-        .orElseThrow(() -> new IllegalArgumentException(
-            "Invalid account ID or password."
-        ));
-
-    // Check whether the account is active
-    if (account.getStatus() != AccountStatus.ACTIVE) {
-        throw new IllegalArgumentException(
-            "Your account is not active."
-        );
+        return new AccountResponse(account.getAccountID(), account.getFirstName(), account.getLastName(),
+                account.getEmail(), account.getRole(), account.getStatus(), account.getCreatedAt());
     }
 
-    // Check whether the provided password matches the stored hash
-    if (!passwordEncoder.matches(
-            request.getPassword(),
-            account.getPasswordHash())) {
+    public static class InactiveAccountException extends RuntimeException {
+        private final AccountStatus status;
 
-        throw new IllegalArgumentException(
-            "Invalid account ID or password."
-        );
-    }
+        InactiveAccountException(AccountStatus status) {
+            this.status = status;
+        }
 
-    // Return the account information
-    return new AccountResponse(
-        account.getAccountID(),
-        account.getFirstName(),
-        account.getLastName(),
-        account.getEmail(),
-        account.getRole(),
-        account.getStatus(),
-        account.getCreatedAt()
-    );
-    }
-        
-
-    private String generateVerificationCode() {
-        SecureRandom random = new SecureRandom();
-        int code = random.nextInt(1000000);
-        return String.format("%06d", code);
+        public AccountStatus status() {
+            return status;
+        }
     }
 
     @Transactional
     public void requestPasswordReset(Long accountId) {
-        
-        // Find the account
-        Account account = accountRepository.findById(accountId)
-            .orElseThrow(() -> new IllegalArgumentException(
-                "Account not found."
-            ));
-
-        // Only customer accounts can reset their passwords
-        if (account.getRole() != Role.CUSTOMER) {
-            throw new IllegalArgumentException(
-                "Password reset is only available for customer accounts."
-            );
-        }
-            // Invalidate previous unused codes
-        List<PasswordReset> previousResets =
-            passwordResetRepository.findAllByAccountAndUsedFalse(account);
-
-        for (PasswordReset reset : previousResets) {
-            reset.invalidate();
+        Account account = accountRepository.findByIdForUpdate(accountId).orElse(null);
+        if (account == null || account.getRole() != Role.CUSTOMER) {
+            return;
         }
 
-        passwordResetRepository.saveAll(previousResets);
-
-        // Generate a 6-digit verification code
-        String code = generateVerificationCode();
-
-        // Hash the verification code before storing it
-        String hashedCode = passwordEncoder.encode(code);
-
-        // Create a password reset record
-            PasswordReset passwordReset = new PasswordReset(
-                account,
-                hashedCode,
-                OffsetDateTime.now().plusMinutes(10)
-            );
-
-        // Save the record
-        passwordResetRepository.save(passwordReset);
+        // Keep repeat requests from sending too many emails.
+        OffsetDateTime now = OffsetDateTime.now();
+        var previousResets = passwordResetRepository.findAllByAccountAndUsedFalse(account);
+        if (previousResets.stream().anyMatch(reset -> reset.getCreatedAt().isAfter(now.minusMinutes(1)))) {
+            return;
         }
+        previousResets.forEach(PasswordReset::invalidate);
 
-    
+        // Save a hash of the code and send the original code by email.
+        String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
+        passwordResetRepository.save(new PasswordReset(account, passwordEncoder.encode(code), now.plusMinutes(10)));
+        notifications.sendCode(accountId, account.getEmail(), code);
+    }
+
+    // Keep the failed attempt count even when the submitted code is rejected.
     @Transactional(noRollbackFor = IllegalArgumentException.class)
     public void resetPassword(ResetPasswordRequest request) {
-        // Find the customer account
-        Account account = accountRepository.findById(request.getAccountId()).orElseThrow(() -> new IllegalArgumentException(
-                "Invalid account or verification code."
-        ));
+        if (request.getAccountId() == null || request.getCode() == null || !request.getCode().matches("[0-9]{6}")) {
+            throw new IllegalArgumentException("Invalid account or verification code.");
+        }
+
+        String newPassword = request.getNewPassword();
+        validateNewPassword(newPassword);
+
+        Account account = accountRepository.findByIdForUpdate(request.getAccountId())
+                .orElseThrow(() -> new IllegalArgumentException("Invalid account or verification code."));
         
-        // Only cutomers can reset their passwords
+        // Only customers can use the reset page.
         if (account.getRole() != Role.CUSTOMER) {
             throw new IllegalArgumentException(
                 "Invalid account or verification code."
@@ -184,13 +174,13 @@ public class AuthService {
             );
         }
 
-         // Check whether the maximum number of attempts has been reached
+        // Check whether the maximum number of attempts has been reached
         if (reset.getAttempts() >= 3) {
             throw new IllegalArgumentException(
                 "Maximum verification attempts reached. Request a new code."
             );
         }
-        // Verify the submitted code again
+        // Compare the submitted code with its saved hash.
         if (!passwordEncoder.matches(
                 request.getCode(), reset.getVerificationCode())) {
 
@@ -202,29 +192,38 @@ public class AuthService {
             );
         }
 
-        // Check that the new password is not empty
-        if (request.getNewPassword() == null ||
-                request.getNewPassword().isBlank()) {
-            throw new IllegalArgumentException(
-                "New password cannot be empty."
-            );
-        }
-
-        // Hash the new password
-        String hashedPassword = passwordEncoder.encode(
-            request.getNewPassword()
-        );
+        String hashedPassword = passwordEncoder.encode(newPassword);
 
         // Update the customer's password
         account.updatePassword(hashedPassword);
         accountRepository.save(account);
 
-
-        // Reset the password
+        // Mark the code as used so it cannot reset the password again.
         reset.markAsUsed();
         passwordResetRepository.save(reset);
 
     }
 
+    private static void validateNewPassword(String password) {
+        if (password == null || password.codePointCount(0, password.length()) < 8) {
+            throw new IllegalArgumentException("Use at least 8 characters for your password.");
+        }
+        if (password.codePoints().noneMatch(Character::isUpperCase)
+                || password.codePoints().noneMatch(Character::isLowerCase)
+                || password.codePoints().noneMatch(Character::isDigit)) {
+            throw new IllegalArgumentException("Include an uppercase letter, a lowercase letter, and a number.");
+        }
+        // Check the encoded length before passing the password to BCrypt.
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("Your password is too long. Try a shorter password.");
+        }
+    }
 
+    public record CustomerRegistered(long accountId, String email) {}
+
+    public static class EmailAlreadyRegisteredException extends RuntimeException {
+        public EmailAlreadyRegisteredException() {
+            super("This email is already registered.");
+        }
+    }
 }

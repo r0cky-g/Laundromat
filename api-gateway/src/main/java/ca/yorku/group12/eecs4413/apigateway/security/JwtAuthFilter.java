@@ -18,9 +18,11 @@ import jakarta.servlet.http.HttpServletResponse;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
 	private final JwtService jwt;
+    private final AccountAccessClient accounts;
 
-	public JwtAuthFilter(JwtService jwt) {
+	public JwtAuthFilter(JwtService jwt, AccountAccessClient accounts) {
 		this.jwt = jwt;
+        this.accounts = accounts;
 	}
 
 	@Override
@@ -34,7 +36,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 				String authority = "ROLE_" + (role == null ? "NONE" : role.toString().toUpperCase());
 				var auth = new UsernamePasswordAuthenticationToken(
 						claims.getSubject(), null, List.of(new SimpleGrantedAuthority(authority)));
-				SecurityContextHolder.getContext().setAuthentication(auth);
+                // Reject signed tokens when the account has been deactivated.
+                if (accounts.isActive(header)) {
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                }
 			} catch (Exception e) {
 				SecurityContextHolder.clearContext(); // invalid or expired token: treated as not logged in (401)
 			}

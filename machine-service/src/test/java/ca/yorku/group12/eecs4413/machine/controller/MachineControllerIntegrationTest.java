@@ -2,8 +2,13 @@ package ca.yorku.group12.eecs4413.machine.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,10 +21,19 @@ import ca.yorku.group12.eecs4413.machine.model.Machine;
 import ca.yorku.group12.eecs4413.machine.model.MachineRepository;
 import ca.yorku.group12.eecs4413.machine.model.MachineStatus;
 import ca.yorku.group12.eecs4413.machine.model.MachineType;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 
-@SpringBootTest
+@SpringBootTest(properties = "jwt.secret=" + MachineControllerIntegrationTest.JWT_SECRET)
 @AutoConfigureMockMvc
 class MachineControllerIntegrationTest {
+    static final String JWT_SECRET = "test-machine-service-jwt-secret-32-bytes";
+
+    private String bearer(String role) {
+        var key = Keys.hmacShaKeyFor(JWT_SECRET.getBytes(StandardCharsets.UTF_8));
+        return "Bearer " + Jwts.builder().subject("1").claim("role", role)
+                .expiration(Date.from(Instant.now().plusSeconds(60))).signWith(key).compact();
+    }
 
 	@Autowired
 	private MockMvc mvc;
@@ -55,9 +69,9 @@ class MachineControllerIntegrationTest {
 		dryer.setStatus(MachineStatus.AVAIL);
 		dryer = machineRepository.save(dryer);
 
-		mvc.perform(post("/api/machines")
+		mvc.perform(post("/api/machines").header("Authorization", bearer("ADMIN"))
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"type\":\"D\"}"))
+						.content("{\"type\":\"D\",\"capacity\":10,\"location\":\"Test laundromat\"}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.type").value("D"))
 				.andExpect(jsonPath("$.machineType").value("D"))
@@ -72,6 +86,33 @@ class MachineControllerIntegrationTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[?(@.id == %d)]".formatted(dryer.getMachineId())).exists());
 	}
+
+    @Test
+    void administratorsCanEditAndDeactivateMachines() throws Exception {
+        Machine washer = new Machine();
+        washer.setMachineType(MachineType.W);
+        washer.setStatus(MachineStatus.AVAIL);
+        int id = machineRepository.save(washer).getMachineId();
+
+        mvc.perform(patch("/api/machines/{id}", id)
+                .header("Authorization", bearer("CUSTOMER"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"capacity\":12,\"location\":\"Room A\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/machines/{id}", id)
+                .header("Authorization", bearer("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"capacity\":12,\"location\":\"Room A\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(patch("/api/machines/{id}/status", id).param("status", "OUT_OF_SERVICE"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(patch("/api/machines/{id}/status", id).param("status", "OUT_OF_SERVICE")
+                .header("Authorization", bearer("ADMIN")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/machines/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.capacity").value(12))
+                .andExpect(jsonPath("$.location").value("Room A"))
+                .andExpect(jsonPath("$.status").value("OUT_OF_SERVICE"));
+    }
 
 	@Test
 	void availabilityUsesReservationScheduleAndFailsClosed() throws Exception {

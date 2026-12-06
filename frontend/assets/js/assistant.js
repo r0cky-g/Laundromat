@@ -5,6 +5,7 @@ const assistantStatus = document.getElementById('assistant-status');
 const askAssistant = document.getElementById('ask-assistant');
 const topicButtons = assistantForm.querySelectorAll('button[data-question]');
 
+// Fill the question box when a topic is selected.
 for (const button of topicButtons) {
   button.addEventListener('click', () => {
     assistantQuestion.value = button.dataset.question;
@@ -12,6 +13,7 @@ for (const button of topicButtons) {
   });
 }
 
+// Tab can copy the example into an empty question box.
 assistantQuestion.addEventListener('keydown', event => {
   if (event.key !== 'Tab' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey
       || assistantQuestion.readOnly || assistantQuestion.value.trim() || !assistantQuestion.placeholder) return;
@@ -32,6 +34,7 @@ function addAssistantMessage(label, message, isQuestion = false) {
   assistantMessages.append(entry);
 }
 
+// Wait for a reply before letting the user send another question.
 assistantForm.addEventListener('submit', async event => {
   event.preventDefault();
   const question = assistantQuestion.value.trim();
@@ -43,26 +46,19 @@ assistantForm.addEventListener('submit', async event => {
   assistantStatus.textContent = 'Getting an answer…';
 
   try {
-    const response = await fetch('http://127.0.0.1:8085/api/assistant/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question }),
+    const response = await api.post('/api/assistant/chat', { question }, {
       signal: AbortSignal.timeout(25_000),
     });
-    if (response.status === 503) {
-      assistantStatus.textContent = 'The laundry assistant has not been configured yet.';
-      return;
-    }
-    if (!response.ok) throw new Error('Assistant request failed');
-
-    const { answer } = await response.json();
+    const answer = response?.answer;
     if (typeof answer !== 'string' || !answer.trim()) throw new Error('Missing answer');
     addAssistantMessage('You', question, true);
     addAssistantMessage('Laundry Assistant', answer);
     assistantQuestion.value = '';
     assistantStatus.textContent = '';
-  } catch {
-    assistantStatus.textContent = 'Could not get an answer. Please try again.';
+  } catch (error) {
+    assistantStatus.textContent = error instanceof ApiError && error.status === 503
+      ? 'The laundry assistant is unavailable right now.'
+      : 'Could not get an answer. Please try again.';
   } finally {
     askAssistant.disabled = false;
     for (const button of topicButtons) button.disabled = false;

@@ -35,14 +35,14 @@ class MachineServiceScheduleTest {
 	private ReservationClient reservationClient;
 
 	@Mock
-	private CycleCompletionNotifier cycleCompletionNotifier;
+	private org.springframework.context.ApplicationEventPublisher events;
 
 	private MachineService machineService;
 
 	@BeforeEach
 	void setUp() {
 		machineService = new MachineService(
-				machineRepository, reservationClient, cycleCompletionNotifier);
+				machineRepository, reservationClient, events);
 	}
 
 	@Test

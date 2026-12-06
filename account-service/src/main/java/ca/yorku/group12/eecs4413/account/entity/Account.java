@@ -78,6 +78,11 @@ public class Account {
         return lastName;
     }
 
+    public void updateName(String firstName, String lastName) {
+        this.firstName = firstName;
+        this.lastName = lastName;
+    }
+
     public String getEmail(){
         return email;
     }

@@ -20,7 +20,7 @@ const demoMachines = machineGroups.flatMap(({ type }, groupIndex) =>
     .map((status, index) => ({ machineType: type, machineId: index + 1, status }))
 );
 
-function renderMachineList(machines) {
+function renderMachineList(machines, canReserve = false) {
   for (const { type, label, listId } of machineGroups) {
     const group = machines.filter(machine => machine.machineType === type)
       .sort((left, right) => left.machineId - right.machineId);
@@ -33,6 +33,13 @@ function renderMachineList(machines) {
       badge.textContent = status;
       badge.classList.add(`badge--${variant}`);
       if (type === 'D') card.querySelector('.machine-icon').classList.add('machine-icon--dryer');
+      // Only available machines from the service can be booked.
+      if (canReserve && machine.status === 'AVAIL') {
+        const reserve = card.querySelector('.machine-reserve');
+        reserve.href = `./reserve.html?${new URLSearchParams({ machineId: machine.machineId })}`;
+        reserve.setAttribute('aria-label', `Reserve ${card.querySelector('h3').textContent}`);
+        reserve.hidden = false;
+      }
       return card;
     }));
     document.getElementById(`${listId}-empty`).hidden = group.length > 0;
@@ -43,11 +50,16 @@ async function loadMachineStatuses() {
   refreshMachines.disabled = true;
   machineFeed.textContent = 'Loading machine statuses…';
   try {
-    const machines = await api.get('/api/machines', { signal: AbortSignal.timeout(3000) });
-    if (!Array.isArray(machines)) throw new Error('Expected a machine list');
-    renderMachineList(machines);
+    const signal = AbortSignal.timeout(3000);
+    const [washers, dryers] = await Promise.all([
+      api.get('/api/machines/washing', { signal }),
+      api.get('/api/machines/drying', { signal }),
+    ]);
+    if (!Array.isArray(washers) || !Array.isArray(dryers)) throw new Error('Expected machine lists');
+    renderMachineList([...washers, ...dryers], true);
     machineFeed.textContent = 'Showing statuses from the machine service.';
   } catch {
+    // Show the preview machines when the service cannot be reached.
     renderMachineList(demoMachines);
     machineFeed.textContent = '';
   } finally {

@@ -1,6 +1,5 @@
-// Change BASE_URL if the backend moves
-
-const BASE_URL = 'http://localhost:8080';
+// Read the Gateway address from the site config.
+const BASE_URL = (window.LAUNDRY_API_BASE_URL ?? 'http://localhost:8081').replace(/\/+$/, '');
 
 // Send a request and read the JSON response.
 async function apiFetch(path, options = {}) {

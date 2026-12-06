@@ -1,233 +1,145 @@
 package ca.yorku.group12.eecs4413.account.service;
 
-import ca.yorku.group12.eecs4413.account.repository.AccountRepository; 
+import java.util.List;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
 import ca.yorku.group12.eecs4413.account.dto.AccountResponse;
-import ca.yorku.group12.eecs4413.account.dto.UpdateEmailRequest;
+import ca.yorku.group12.eecs4413.account.dto.LoginRequest;
 import ca.yorku.group12.eecs4413.account.entity.Account;
 import ca.yorku.group12.eecs4413.account.entity.AccountStatus;
 import ca.yorku.group12.eecs4413.account.entity.Role;
-import org.springframework.stereotype.Service;
-import java.util.List;
+import ca.yorku.group12.eecs4413.account.repository.AccountRepository;
+import ca.yorku.group12.eecs4413.account.repository.PasswordResetRepository;
 
 @Service
-public class AccountService{
+public class AccountService {
+    private final AccountRepository accounts;
+    private final PasswordResetRepository passwordResets;
+    private final PasswordEncoder passwordEncoder;
 
-    private final AccountRepository accountRepository;
-
-     public AccountService(AccountRepository accountRepository){
-        this.accountRepository = accountRepository;
+    public AccountService(AccountRepository accounts, PasswordResetRepository passwordResets,
+            PasswordEncoder passwordEncoder) {
+        this.accounts = accounts;
+        this.passwordResets = passwordResets;
+        this.passwordEncoder = passwordEncoder;
     }
 
-    public AccountResponse getMyAccount(Long accountId) {
-
-    // Find the account using its ID
-    Account account = accountRepository.findById(accountId)
-        .orElseThrow(() -> new IllegalArgumentException(
-            "Account not found."
-        ));
-
-    // Return account information
-    return new AccountResponse(
-        account.getAccountID(),
-        account.getFirstName(),
-        account.getLastName(),
-        account.getEmail(),
-        account.getRole(),
-        account.getStatus(),
-        account.getCreatedAt()
-    );
+    public AccountResponse getMyAccount(long id) {
+        return response(findAccount(id));
     }
-
-    public AccountResponse updateMyEmail(Long accountId, UpdateEmailRequest request) {
-
-    // Find the account using its ID
-    Account account = accountRepository.findById(accountId)
-        .orElseThrow(() -> new IllegalArgumentException(
-            "Account not found."
-        ));
-
-    // Check whether the new email is already in use
-    if (!account.getEmail().equalsIgnoreCase(request.getEmail())
-        && accountRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException(
-             "This email address is already in use."
-    );
-    }
-
-    // Update the account's email
-        account.setEmail(request.getEmail());
-    
-
-    // Save the updated account
-    Account updatedAccount = accountRepository.save(account);
-
-    // Return updated account information
-    return new AccountResponse(
-        updatedAccount.getAccountID(),
-        updatedAccount.getFirstName(),
-        updatedAccount.getLastName(),
-        updatedAccount.getEmail(),
-        updatedAccount.getRole(),
-        updatedAccount.getStatus(),
-        updatedAccount.getCreatedAt()
-    );
-    }
-
-    public AccountResponse deactivateAccount(Long accountId) {
-
-    // Find the account using its ID
-    Account account = accountRepository.findById(accountId)
-        .orElseThrow(() -> new IllegalArgumentException(
-            "Account not found."
-        ));
-
-    if (account.getRole() != Role.CUSTOMER) {
-    throw new IllegalArgumentException(
-        "Only customer accounts can have their status changed."
-    );
-    }
-    if (account.getStatus() != AccountStatus.ACTIVE) {
-    throw new IllegalArgumentException(
-        "Only active accounts can be deactivated."
-    );
-}
-
-    // Deactivate the account
-    account.deactivate();
-    // Save the updated account
-    Account updatedAccount = accountRepository.save(account);
-
-    // Return updated account information
-    return new AccountResponse(
-        updatedAccount.getAccountID(),
-        updatedAccount.getFirstName(),
-        updatedAccount.getLastName(),
-        updatedAccount.getEmail(),
-        updatedAccount.getRole(),
-        updatedAccount.getStatus(),
-        updatedAccount.getCreatedAt()
-    );
-    }
-
-    public AccountResponse activateAccount(Long accountId) {
-
-    // Find the account using its ID
-    Account account = accountRepository.findById(accountId)
-        .orElseThrow(() -> new IllegalArgumentException(
-            "Account not found."
-        ));
-
-    if (account.getRole() != Role.CUSTOMER) {
-    throw new IllegalArgumentException(
-        "Only customer accounts can have their status changed."
-    );
-    }
-
-    // Activate the account
-    if (account.getStatus() == AccountStatus.ACTIVE) {
-        throw new IllegalArgumentException(
-            "Account is already active."
-        );
-    }
-
-    account.activate();
-    // Save the updated account
-    Account updatedAccount = accountRepository.save(account);
-
-    // Return updated account information
-    return new AccountResponse(
-        updatedAccount.getAccountID(),
-        updatedAccount.getFirstName(),
-        updatedAccount.getLastName(),
-        updatedAccount.getEmail(),
-        updatedAccount.getRole(),
-        updatedAccount.getStatus(),
-        updatedAccount.getCreatedAt()
-    );
-    
-    }
-
-    public AccountResponse requestReactivation(Long accountId) {
-
-    // Find the account using its ID
-    Account account = accountRepository.findById(accountId)
-        .orElseThrow(() -> new IllegalArgumentException(
-            "Account not found."
-        ));
-
-    if (account.getRole() != Role.CUSTOMER) {
-    throw new IllegalArgumentException(
-        "Only customer accounts can have their status changed."
-    );
-    }
-
-    // Request reactivation for the account
-    if (account.getStatus() != AccountStatus.DEACTIVATED) {
-    throw new IllegalArgumentException(
-        "Only deactivated accounts can request reactivation."
-    );
-}
-
-    account.pending();
-    // Save the updated account
-    Account updatedAccount = accountRepository.save(account);
-
-    // Return updated account information
-    return new AccountResponse(
-        updatedAccount.getAccountID(),
-        updatedAccount.getFirstName(),
-        updatedAccount.getLastName(),
-        updatedAccount.getEmail(),
-        updatedAccount.getRole(),
-        updatedAccount.getStatus(),
-        updatedAccount.getCreatedAt()
-    );
-    
-    }
-
 
     public List<AccountResponse> getAllCustomers() {
-    // Retrieve all customer accounts
-    List<Account> customers = accountRepository.findAllByRole(Role.CUSTOMER);
-
-    // Convert each Account entity into an AccountResponse
-    return customers.stream()
-        .map(account -> new AccountResponse(
-            account.getAccountID(),
-            account.getFirstName(),
-            account.getLastName(),
-            account.getEmail(),
-            account.getRole(),
-            account.getStatus(),
-            account.getCreatedAt()
-        ))
-        .toList();
-}
-    
-    public AccountResponse getCustomerById(Long accountId) {
-
-        // Find the account using its ID
-    Account account = accountRepository.findById(accountId)
-        .orElseThrow(() -> new IllegalArgumentException(
-            "Account not found."
-        ));
-
-     // Make sure the account is a customer, not the built-in admin
-    if (account.getRole() != Role.CUSTOMER) {
-        throw new IllegalArgumentException(
-            "Customer account not found."
-        );
+        return accounts.findAllByRole(Role.CUSTOMER).stream().map(AccountService::response).toList();
     }
 
-    return new AccountResponse(
-        account.getAccountID(),
-        account.getFirstName(),
-        account.getLastName(),
-        account.getEmail(),
-        account.getRole(),
-        account.getStatus(),
-        account.getCreatedAt()
-    );
+    public AccountResponse getCustomerById(long id) {
+        return response(requireCustomer(findAccount(id)));
     }
-}
 
+    @Transactional
+    public AccountResponse updateMyProfile(long id, ProfileUpdate details) {
+        return updateProfile(findForUpdate(id), details);
+    }
+
+    @Transactional
+    public AccountResponse updateCustomerProfile(long id, ProfileUpdate details) {
+        return updateProfile(requireCustomer(findForUpdate(id)), details);
+    }
+
+    private AccountResponse updateProfile(Account account, ProfileUpdate details) {
+        String firstName = validateName(details.firstName());
+        String lastName = validateName(details.lastName());
+        String email = validateEmail(details.email());
+        boolean emailChanged = !account.getEmail().equals(email);
+        if (emailChanged && accounts.existsByEmail(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This email is already registered.");
+        }
+
+        account.updateName(firstName, lastName);
+        // Cancel unused reset codes when the registered email changes.
+        if (emailChanged) {
+            account.setEmail(email);
+            passwordResets.findAllByAccountAndUsedFalse(account).forEach(reset -> reset.invalidate());
+        }
+        try {
+            accounts.flush();
+        } catch (DataIntegrityViolationException error) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This email is already registered.");
+        }
+        return response(account);
+    }
+
+    @Transactional
+    public AccountResponse deactivateAccount(long id) {
+        Account account = requireCustomer(findForUpdate(id));
+        if (account.getStatus() != AccountStatus.DEACTIVATED) account.deactivate();
+        return response(account);
+    }
+
+    @Transactional
+    public AccountResponse activateAccount(long id) {
+        Account account = requireCustomer(findForUpdate(id));
+        if (account.getStatus() != AccountStatus.ACTIVE) account.activate();
+        return response(account);
+    }
+
+    @Transactional
+    public void requestReactivation(LoginRequest request) {
+        if (request.getAccountId() == null || request.getAccountId() <= 0 || request.getPassword() == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Check your Account ID and password.");
+        }
+        Account account = accounts.findByIdForUpdate(request.getAccountId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (!passwordEncoder.matches(request.getPassword(), account.getPasswordHash())
+                || account.getRole() != Role.CUSTOMER) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Check your Account ID and password.");
+        }
+        if (account.getStatus() != AccountStatus.DEACTIVATED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    account.getStatus() == AccountStatus.PENDING_ACTIVATION
+                            ? "Your activation request is already pending." : "This account is already active.");
+        }
+        // Keep the account inactive until an administrator approves it.
+        account.pending();
+    }
+
+    private Account findAccount(long id) {
+        return accounts.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private Account findForUpdate(long id) {
+        return accounts.findByIdForUpdate(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private static Account requireCustomer(Account account) {
+        if (account.getRole() != Role.CUSTOMER) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return account;
+    }
+
+    static String validateName(String name) {
+        if (name == null || name.isBlank() || name.strip().length() > 100) {
+            throw new IllegalArgumentException("Enter a first and last name of up to 100 characters each.");
+        }
+        return name.strip();
+    }
+
+    static String validateEmail(String email) {
+        if (email == null || email.strip().length() > 254 || !email.strip().matches("[^@\\s,;<>]+@[^@\\s,;<>]+")) {
+            throw new IllegalArgumentException("Enter a valid email address.");
+        }
+        return email.strip();
+    }
+
+    private static AccountResponse response(Account account) {
+        return new AccountResponse(account.getAccountID(), account.getFirstName(), account.getLastName(),
+                account.getEmail(), account.getRole(), account.getStatus(), account.getCreatedAt());
+    }
+
+    public record ProfileUpdate(String firstName, String lastName, String email) {}
+}

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reserve a machine — Absolute Laundry</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/reserve.css">
+</head>
+<body class="page-wrapper">
+  <div id="navbar-placeholder"></div>
+  <main class="page-main">
+    <div class="container reserve-page">
+      <header class="page-header">
+        <a class="reserve-back text-sm" href="./machines.html">Back to machines</a>
+        <h1 class="page-header__title" id="reserve-title">Reserve a machine</h1>
+        <p class="page-header__subtitle" id="reserve-status" role="status">Loading machine details…</p>
+      </header>
+
+      <div class="reserve-layout">
+        <section class="card" id="slot-section" aria-labelledby="slot-heading" hidden>
+          <div class="card__header">
+            <h2 class="card__title" id="slot-heading">Choose a time slot</h2>
+          </div>
+          <form class="card__body reserve-form" id="reserve-form" method="post" aria-describedby="slot-hint">
+            <p class="form-hint" id="slot-hint">Choose times on the hour or half hour. The minimum is 30 minutes. Times use your device’s time zone.</p>
+            <div class="form-group">
+              <label class="form-label" for="startTime">Start time</label>
+              <input class="form-input" id="startTime" name="startTime" type="datetime-local" step="1800" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="endTime">End time</label>
+              <input class="form-input" id="endTime" name="endTime" type="datetime-local" step="1800" required>
+            </div>
+            <button class="btn btn--primary" id="reserve-submit" type="submit" disabled>Reserve time slot</button>
+            <p class="text-sm" id="slot-status" role="status"></p>
+          </form>
+        </section>
+
+        <!-- Show checkout after a time slot has been reserved. -->
+        <section class="card" id="checkout-section" aria-labelledby="checkout-heading" hidden>
+          <div class="card__header">
+            <h2 class="card__title" id="checkout-heading" tabindex="-1">Reservation details</h2>
+            <span id="booking-status" class="badge"></span>
+          </div>
+          <div class="card__body reserve-form">
+            <dl class="reservation-details">
+              <dt>Reservation</dt><dd id="booking-number"></dd>
+              <dt>Time slot</dt><dd id="booking-time"></dd>
+              <dt>Total with tax</dt><dd class="reservation-total" id="booking-total"></dd>
+            </dl>
+            <form class="reserve-form" id="payment-form" method="post" hidden>
+              <div class="form-group">
+                <label class="form-label" for="paymentOutcome">Simulated payment result</label>
+                <select class="form-input" id="paymentOutcome" name="paymentOutcome">
+                  <option value="SUCCESS">Successful payment</option>
+                  <option value="DECLINED">Declined payment</option>
+                </select>
+              </div>
+              <p class="form-hint">Complete payment before the pending reservation expires.</p>
+              <button class="btn btn--primary" id="pay-submit" type="submit">Simulate payment</button>
+            </form>
+            <p class="text-sm" id="payment-status" role="status"></p>
+            <a class="reserve-back text-sm" id="choose-again" hidden>Choose another time</a>
+          </div>
+        </section>
+
+        <aside class="card" id="schedule-section" aria-labelledby="schedule-heading" hidden>
+          <div class="card__header">
+            <h2 class="card__title" id="schedule-heading">Confirmed time slots</h2>
+          </div>
+          <div class="card__body reserve-form">
+            <p class="text-sm" id="schedule-status" role="status">Loading schedule…</p>
+            <ul class="reserve-schedule text-sm" id="schedule-list"></ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-placeholder"></div>
+  <script src="../assets/js/api-config.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/components.js"></script>
+  <script src="../assets/js/reservation-details.js"></script>
+  <script src="../assets/js/reserve.js"></script>
+</body>
+</html>

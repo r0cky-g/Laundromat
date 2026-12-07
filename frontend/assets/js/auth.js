@@ -94,11 +94,13 @@ function requireGuest() {
 }
 
 // Let other pages use these functions
-window.auth = { getToken, setToken, getUser, setUser, isLoggedIn, logout, requireAuth, requireGuest, getLandingPage };
+window.auth = { getToken, setToken, getUser, setUser, isLoggedIn, clearSession, logout, requireAuth, requireGuest, getLandingPage };
 
 if (document.body.hasAttribute('data-guest-only')) {
   requireGuest();
-  window.addEventListener('pageshow', event => {
-    if (event.persisted) requireGuest();
+  window.addEventListener('pageshow', requireGuest);
+  // Another tab may sign in while this page is open.
+  window.addEventListener('storage', event => {
+    if (event.key === TOKEN_KEY) requireGuest();
   });
 }

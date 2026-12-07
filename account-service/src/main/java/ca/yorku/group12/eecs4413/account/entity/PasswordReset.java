@@ -7,6 +7,8 @@ import java.time.OffsetDateTime;
 @Table(name = "password_reset")
 public class PasswordReset {
 
+    private static final String RESET_TOKEN_PREFIX = "token:";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "reset_id")
@@ -57,6 +59,18 @@ public class PasswordReset {
 
     public String getVerificationCode() {
         return verificationCode;
+    }
+
+    public boolean hasResetToken() {
+        return verificationCode.startsWith(RESET_TOKEN_PREFIX);
+    }
+
+    public void replaceCodeWithResetToken(String tokenHash) {
+        this.verificationCode = RESET_TOKEN_PREFIX + tokenHash;
+    }
+
+    public String getResetTokenHash() {
+        return verificationCode.substring(RESET_TOKEN_PREFIX.length());
     }
 
     public OffsetDateTime getExpiresAt() {

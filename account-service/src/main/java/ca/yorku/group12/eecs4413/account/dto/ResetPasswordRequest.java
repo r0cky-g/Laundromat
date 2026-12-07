@@ -7,14 +7,17 @@ public class ResetPasswordRequest {
 
     private final Long accountID;
     private final String code;
+    private final String resetToken;
     private final String newPassword;
 
     // Read the account ID, code, and new password from the reset form.
     @JsonCreator
     public ResetPasswordRequest(@JsonProperty("accountId") Long accountID,
-            @JsonProperty("code") String code, @JsonProperty("newPassword") String newPassword) {
+            @JsonProperty("code") String code, @JsonProperty("resetToken") String resetToken,
+            @JsonProperty("newPassword") String newPassword) {
         this.accountID = accountID;
         this.code = code;
+        this.resetToken = resetToken;
         this.newPassword = newPassword;
     }
 
@@ -27,6 +30,10 @@ public class ResetPasswordRequest {
         return code;
     }
 
+
+    public String getResetToken() {
+        return resetToken;
+    }
 
     public String getNewPassword() {
         return newPassword;

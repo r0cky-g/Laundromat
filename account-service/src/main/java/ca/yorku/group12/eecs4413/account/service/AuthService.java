@@ -3,6 +3,7 @@ package ca.yorku.group12.eecs4413.account.service;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
+import java.util.Base64;
 import java.util.Locale;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -142,66 +143,81 @@ public class AuthService {
 
     // Keep the failed attempt count even when the submitted code is rejected.
     @Transactional(noRollbackFor = IllegalArgumentException.class)
-    public void resetPassword(ResetPasswordRequest request) {
-        if (request.getAccountId() == null || request.getCode() == null || !request.getCode().matches("[0-9]{6}")) {
+    public String verifyPasswordReset(Long accountId, String code) {
+        if (accountId == null || code == null || !code.matches("[0-9]{6}")) {
             throw new IllegalArgumentException("Invalid account or verification code.");
         }
+        PasswordReset reset = findActivePasswordReset(findResetAccount(accountId));
+        verifyResetCode(reset, code);
 
+        // Replace the email code with a one-time token for the password form.
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        reset.replaceCodeWithResetToken(passwordEncoder.encode(token));
+        passwordResetRepository.save(reset);
+        return token;
+    }
+
+    @Transactional(noRollbackFor = IllegalArgumentException.class)
+    public void resetPassword(ResetPasswordRequest request) {
+        String token = request.getResetToken();
+        String code = request.getCode();
+        if (request.getAccountId() == null || (token != null
+                ? !token.matches("[A-Za-z0-9_-]{43}")
+                : code == null || !code.matches("[0-9]{6}"))) {
+            throw new IllegalArgumentException("Invalid account or password reset credentials.");
+        }
         String newPassword = request.getNewPassword();
         validateNewPassword(newPassword);
 
-        Account account = accountRepository.findByIdForUpdate(request.getAccountId())
-                .orElseThrow(() -> new IllegalArgumentException("Invalid account or verification code."));
-        
-        // Only customers can use the reset page.
-        if (account.getRole() != Role.CUSTOMER) {
-            throw new IllegalArgumentException(
-                "Invalid account or verification code."
-            );
+        Account account = findResetAccount(request.getAccountId());
+        PasswordReset reset = findActivePasswordReset(account);
+        if (token != null) {
+            if (!reset.hasResetToken() || !passwordEncoder.matches(token, reset.getResetTokenHash())) {
+                throw new IllegalArgumentException("Invalid password reset token.");
+            }
+        } else {
+            // Accept the combined code-and-password request from older clients.
+            verifyResetCode(reset, code);
         }
 
-        // Find the latest unused password-reset record
-        PasswordReset reset = passwordResetRepository
-            .findTopByAccountAndUsedFalseOrderByCreatedAtDesc(account)
-            .orElseThrow(() -> new IllegalArgumentException(
-                "No active password-reset request found."
-            ));
-
-        // Check whether the code has expired
-        if (reset.getExpiresAt().isBefore(OffsetDateTime.now())) {
-            throw new IllegalArgumentException(
-                "Verification code has expired."
-            );
-        }
-
-        // Check whether the maximum number of attempts has been reached
-        if (reset.getAttempts() >= 3) {
-            throw new IllegalArgumentException(
-                "Maximum verification attempts reached. Request a new code."
-            );
-        }
-        // Compare the submitted code with its saved hash.
-        if (!passwordEncoder.matches(
-                request.getCode(), reset.getVerificationCode())) {
-
-            reset.incrementAttempts();
-            passwordResetRepository.save(reset);
-
-            throw new IllegalArgumentException(
-                "Incorrect verification code."
-            );
-        }
-
-        String hashedPassword = passwordEncoder.encode(newPassword);
-
-        // Update the customer's password
-        account.updatePassword(hashedPassword);
+        account.updatePassword(passwordEncoder.encode(newPassword));
         accountRepository.save(account);
-
-        // Mark the code as used so it cannot reset the password again.
         reset.markAsUsed();
         passwordResetRepository.save(reset);
+    }
 
+    private Account findResetAccount(Long accountId) {
+        Account account = accountRepository.findByIdForUpdate(accountId)
+                .orElseThrow(() -> new IllegalArgumentException("Invalid account or verification code."));
+        if (account.getRole() != Role.CUSTOMER) {
+            throw new IllegalArgumentException("Invalid account or verification code.");
+        }
+        return account;
+    }
+
+    private PasswordReset findActivePasswordReset(Account account) {
+        PasswordReset reset = passwordResetRepository.findTopByAccountAndUsedFalseOrderByCreatedAtDesc(account)
+                .orElseThrow(() -> new IllegalArgumentException("No active password-reset request found."));
+        if (reset.getExpiresAt().isBefore(OffsetDateTime.now())) {
+            throw new IllegalArgumentException("Verification code has expired.");
+        }
+        return reset;
+    }
+
+    private void verifyResetCode(PasswordReset reset, String code) {
+        if (reset.hasResetToken()) {
+            throw new IllegalArgumentException("Verification code has already been used.");
+        }
+        if (reset.getAttempts() >= 3) {
+            throw new IllegalArgumentException("Maximum verification attempts reached. Request a new code.");
+        }
+        if (!passwordEncoder.matches(code, reset.getVerificationCode())) {
+            reset.incrementAttempts();
+            passwordResetRepository.save(reset);
+            throw new IllegalArgumentException("Incorrect verification code.");
+        }
     }
 
     private static void validateNewPassword(String password) {

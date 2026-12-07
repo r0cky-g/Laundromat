@@ -1,21 +1,49 @@
 const requestResetForm = document.getElementById('request-reset-form');
+const verifyResetForm = document.getElementById('verify-reset-form');
 const confirmResetForm = document.getElementById('confirm-reset-form');
 const requestResetButton = document.getElementById('request-reset-button');
+const verifyResetButton = document.getElementById('verify-reset-button');
 const confirmResetButton = document.getElementById('confirm-reset-button');
+const restartResetButton = document.getElementById('restart-reset-button');
 const requestResetStatus = document.getElementById('request-reset-status');
+const verifyResetStatus = document.getElementById('verify-reset-status');
 const confirmResetStatus = document.getElementById('confirm-reset-status');
 const resetAccountId = requestResetForm.elements.accountId;
-const resetCode = confirmResetForm.elements.code;
+const resetCode = verifyResetForm.elements.code;
 const newPassword = confirmResetForm.elements.newPassword;
 let requestedAccountId;
+let resetToken;
 
-// Clear the confirmation form if the account ID changes.
-resetAccountId.addEventListener('input', () => {
+function setResetBusy(busy) {
+  resetAccountId.readOnly = busy;
+  requestResetButton.disabled = busy;
+  verifyResetButton.disabled = busy;
+  confirmResetButton.disabled = busy;
+  restartResetButton.disabled = busy;
+}
+
+function showResetStatus(status, message, isError = false) {
+  status.classList.toggle('form-error', isError);
+  status.textContent = message;
+}
+
+function clearResetProgress() {
   requestedAccountId = undefined;
+  resetToken = undefined;
+  verifyResetForm.hidden = true;
   confirmResetForm.hidden = true;
+  verifyResetForm.reset();
   confirmResetForm.reset();
-  requestResetStatus.textContent = '';
-  confirmResetStatus.textContent = '';
+  showResetStatus(requestResetStatus, '');
+  showResetStatus(verifyResetStatus, '');
+  showResetStatus(confirmResetStatus, '');
+}
+
+resetAccountId.addEventListener('input', clearResetProgress);
+restartResetButton.addEventListener('click', () => {
+  clearResetProgress();
+  requestResetForm.hidden = false;
+  resetAccountId.focus();
 });
 
 requestResetForm.addEventListener('submit', async event => {
@@ -23,72 +51,83 @@ requestResetForm.addEventListener('submit', async event => {
   if (requestResetButton.disabled) return;
 
   const accountId = resetAccountId.value;
-  resetAccountId.readOnly = true;
-  requestResetButton.disabled = true;
-  confirmResetButton.disabled = true;
-  requestResetStatus.classList.remove('form-error');
-  requestResetStatus.textContent = 'Requesting a verification code…';
+  clearResetProgress();
+  setResetBusy(true);
+  showResetStatus(requestResetStatus, 'Requesting a verification code…');
 
   try {
     await api.post('/api/auth/password-reset/request', { accountId }, { signal: AbortSignal.timeout(15000) });
-    // Keep the account ID used to request this code.
     requestedAccountId = accountId;
-    requestResetStatus.textContent = 'If the account is eligible, a code will be sent to its registered email. Wait one minute before requesting another code.';
-    confirmResetStatus.textContent = '';
-    resetCode.value = '';
-    confirmResetForm.hidden = false;
+    showResetStatus(requestResetStatus, 'If the account is eligible, a code will be sent to its registered email. Wait one minute before requesting another code.');
+    verifyResetForm.hidden = false;
     resetCode.focus();
   } catch (error) {
-    requestResetStatus.classList.add('form-error');
-    requestResetStatus.textContent = error instanceof ApiError && error.status === 400
+    showResetStatus(requestResetStatus, error instanceof ApiError && error.status === 400
       ? 'Check your Account ID and try again.'
-      : 'Could not request a code. Please try again.';
+      : 'Could not request a code. Please try again.', true);
   } finally {
-    resetAccountId.readOnly = false;
-    requestResetButton.disabled = false;
-    confirmResetButton.disabled = false;
+    setResetBusy(false);
+  }
+});
+
+verifyResetForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (verifyResetButton.disabled || !requestedAccountId) return;
+
+  setResetBusy(true);
+  showResetStatus(verifyResetStatus, 'Verifying the code…');
+  try {
+    const verification = await api.post('/api/auth/password-reset/verify', {
+      accountId: requestedAccountId,
+      code: resetCode.value,
+    }, { signal: AbortSignal.timeout(10000) });
+    if (!verification?.resetToken) throw new Error('Missing password reset token');
+
+    resetToken = verification.resetToken;
+    requestResetForm.hidden = true;
+    verifyResetForm.reset();
+    verifyResetForm.hidden = true;
+    confirmResetForm.hidden = false;
+    newPassword.focus();
+  } catch (error) {
+    showResetStatus(verifyResetStatus, error instanceof ApiError && error.status === 400
+      ? 'The code could not be verified. Check the code or request a new one.'
+      : 'Could not verify the code. If it was already used, request a new one.', true);
+  } finally {
+    setResetBusy(false);
   }
 });
 
 confirmResetForm.addEventListener('submit', async event => {
   event.preventDefault();
-  if (confirmResetButton.disabled || !requestedAccountId) return;
+  if (confirmResetButton.disabled || !resetToken) return;
 
   const passwordError = newPasswordError(newPassword.value);
   if (passwordError) {
-    confirmResetStatus.classList.add('form-error');
-    confirmResetStatus.textContent = passwordError;
+    showResetStatus(confirmResetStatus, passwordError, true);
     newPassword.focus();
     return;
   }
 
-  resetAccountId.readOnly = true;
-  requestResetButton.disabled = true;
-  confirmResetButton.disabled = true;
-  confirmResetStatus.classList.remove('form-error');
-  confirmResetStatus.textContent = 'Updating your password…';
-
+  setResetBusy(true);
+  showResetStatus(confirmResetStatus, 'Updating your password…');
   try {
     await api.post('/api/auth/password-reset/confirm', {
       accountId: requestedAccountId,
-      code: resetCode.value,
+      resetToken,
       newPassword: newPassword.value,
     }, { signal: AbortSignal.timeout(10000) });
-    requestResetForm.hidden = true;
-    confirmResetForm.hidden = true;
-    confirmResetForm.reset();
+    auth.clearSession();
+    clearResetProgress();
     const resetResult = document.getElementById('reset-result');
     resetResult.hidden = false;
     resetResult.focus();
   } catch (error) {
-    confirmResetStatus.classList.add('form-error');
-    confirmResetStatus.textContent = error instanceof ApiError && error.status === 400
-      ? 'Check the code and password. If the code expired, request a new one.'
-      : 'Could not confirm the password update. Please try again.';
+    showResetStatus(confirmResetStatus, error instanceof ApiError && error.status === 400
+      ? 'The password could not be updated. Check the password or request a new code.'
+      : 'Could not confirm the password update. Please try again.', true);
   } finally {
-    resetAccountId.readOnly = false;
-    requestResetButton.disabled = false;
-    confirmResetButton.disabled = false;
+    setResetBusy(false);
   }
 });
 

@@ -2,6 +2,7 @@ package ca.yorku.group12.eecs4413.account.controller;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -91,6 +92,17 @@ public class AuthController {
         return ResponseEntity.accepted().build();
     }
 
+    @PostMapping("/password-reset/verify")
+    public ResponseEntity<PasswordResetVerification> verifyPasswordReset(@RequestBody PasswordResetVerificationRequest request) {
+        try {
+            String token = authService.verifyPasswordReset(request.accountId(), request.code());
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(new PasswordResetVerification(token));
+        } catch (IllegalArgumentException error) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
     @PostMapping("/password-reset/confirm")
     public ResponseEntity<Void> confirmPasswordReset(@RequestBody ResetPasswordRequest request) {
         try {
@@ -112,4 +124,8 @@ public class AuthController {
     public record LoginResponse(String token, @JsonUnwrapped AccountResponse account) {}
 
     public record PasswordResetCodeRequest(Long accountId) {}
+
+    public record PasswordResetVerificationRequest(Long accountId, String code) {}
+
+    public record PasswordResetVerification(String resetToken) {}
 }

@@ -55,7 +55,8 @@ function _applyAuthState() {
 
   if (!guestEl || !userEl) return;
 
-  const loggedIn = typeof auth !== 'undefined' && auth.isLoggedIn();
+  const guestPage = document.body.hasAttribute('data-guest-only');
+  const loggedIn = !guestPage && typeof auth !== 'undefined' && auth.isLoggedIn();
   const user = loggedIn ? auth.getUser() : null;
   guestEl.hidden = loggedIn;
   userEl.hidden = !loggedIn;

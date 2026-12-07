@@ -89,8 +89,6 @@ public class MachineService {
             return false;
         }
     
-        reservationClient.notifyReservationUpdate(machineId, status.name());
-    
         return true;
     }
     
@@ -237,9 +235,6 @@ public class MachineService {
         if (updated == 0) {
             return false;
         }
-    
-        reservationClient.notifyReservationUpdate(
-                machineId, MachineStatus.MAINTENANCE.name());
     
         return true;
     }

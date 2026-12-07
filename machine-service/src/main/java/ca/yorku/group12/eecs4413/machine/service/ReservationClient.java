@@ -83,11 +83,6 @@ public class ReservationClient {
 		}
 	}
 
-	public void notifyReservationUpdate(int machineId, String status) {
-		log.debug("Machine {} is {} locally; reservation status is read from its public schedule", machineId, status);
-	}
-
-
 	Optional<List<ReservationWindow>> findSchedule(int machineId) {
 		try {
 			List<ReservationWindow> windows = http.get()

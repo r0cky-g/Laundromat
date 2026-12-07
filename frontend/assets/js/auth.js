@@ -15,6 +15,14 @@ function setToken(token) {
   localStorage.setItem(TOKEN_KEY, token);
 }
 
+function readTokenClaims(token) {
+  try {
+    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+  } catch {
+    return null;
+  }
+}
+
 // Use the saved user details first
 function getUser() {
   const stored = localStorage.getItem(USER_KEY);
@@ -27,19 +35,14 @@ function getUser() {
   }
 
   // Get the user details from the token
-  const token = getToken();
-  if (!token) return null;
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return {
-      id:    payload.sub || payload.id,
-      email: payload.email,
-      name:  payload.name,
-      role:  payload.role,
-    };
-  } catch {
-    return null;
-  }
+  const payload = readTokenClaims(getToken());
+  if (!payload) return null;
+  return {
+    id:    payload.sub || payload.id,
+    email: payload.email,
+    name:  payload.name,
+    role:  payload.role,
+  };
 }
 
 // Save the user after login.
@@ -52,10 +55,14 @@ function isLoggedIn() {
   return !!getToken();
 }
 
-// Clear the saved login details and redirect
-function logout(redirectTo = new URL('login.html', authPages)) {
+function clearSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
+}
+
+// Clear the saved login details and redirect
+function logout(redirectTo = new URL('login.html', authPages)) {
+  clearSession();
   window.location.href = redirectTo;
 }
 
@@ -74,10 +81,24 @@ function getLandingPage(role) {
 
 // Send signed-in users to their landing page.
 function requireGuest() {
-  if (isLoggedIn()) {
-    window.location.href = getLandingPage(getUser()?.role);
+  const token = getToken();
+  if (!token) return;
+
+  const expiry = readTokenClaims(token)?.exp;
+  if (!Number.isFinite(expiry) || expiry * 1000 <= Date.now()) {
+    clearSession();
+    return;
   }
+
+  window.location.replace(getLandingPage(getUser()?.role));
 }
 
 // Let other pages use these functions
 window.auth = { getToken, setToken, getUser, setUser, isLoggedIn, logout, requireAuth, requireGuest, getLandingPage };
+
+if (document.body.hasAttribute('data-guest-only')) {
+  requireGuest();
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) requireGuest();
+  });
+}

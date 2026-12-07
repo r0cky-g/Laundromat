@@ -11,6 +11,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import ca.yorku.group12.eecs4413.payment.exception.Exceptions.BadRequestException;
 import ca.yorku.group12.eecs4413.payment.exception.Exceptions.ConflictException;
 import ca.yorku.group12.eecs4413.payment.exception.Exceptions.NotFoundException;
 import ca.yorku.group12.eecs4413.payment.exception.Exceptions.ServiceUnavailableException;
@@ -20,6 +21,12 @@ import ca.yorku.group12.eecs4413.payment.exception.Exceptions.ServiceUnavailable
 public class GlobalExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+	@ExceptionHandler(BadRequestException.class)
+	ResponseEntity<Map<String, String>> badRequest(BadRequestException e) {
+		log.warn("Bad request: {}", e.getMessage());
+		return body(HttpStatus.BAD_REQUEST, e.getMessage());
+	}
 
 	@ExceptionHandler(NotFoundException.class)
 	ResponseEntity<Map<String, String>> notFound(NotFoundException e) {

@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -21,6 +22,7 @@ import ca.yorku.group12.eecs4413.payment.dto.PaymentRequest;
 import ca.yorku.group12.eecs4413.payment.dto.ReservationViewDTO;
 import ca.yorku.group12.eecs4413.payment.entity.Payment;
 import ca.yorku.group12.eecs4413.payment.entity.PaymentStatus;
+import ca.yorku.group12.eecs4413.payment.exception.Exceptions.BadRequestException;
 import ca.yorku.group12.eecs4413.payment.exception.Exceptions.ConflictException;
 import ca.yorku.group12.eecs4413.payment.exception.Exceptions.NotFoundException;
 import ca.yorku.group12.eecs4413.payment.repository.PaymentRepository;
@@ -54,6 +56,16 @@ class PaymentServiceTest {
 		return r;
 	}
 
+	private Payment paid() {
+		Payment payment = new Payment();
+		payment.setAccountId("C1001");
+		payment.setReservationId(1001L);
+		payment.setAmount(new BigDecimal("5.65"));
+		payment.setCurrency("CAD");
+		payment.setStatus(PaymentStatus.SUCCESS);
+		return payment;
+	}
+
 	/** Builds a request for reservation 1001, with the given outcome. */
 	private PaymentRequest req(String outcome) {
 		PaymentRequest r = new PaymentRequest();
@@ -76,9 +88,21 @@ class PaymentServiceTest {
 	}
 
 	@Test
-	void secondSuccessIsRejected() {
-		when(repo.existsByReservationIdAndStatus(1001L, PaymentStatus.SUCCESS)).thenReturn(true);
+	void secondSuccessIsRejectedWhenReservationIsConfirmed() {
+		when(reservations.get(any(), any())).thenReturn(reservation("CONFIRMED"));
+		when(repo.findByReservationIdAndStatus(1001L, PaymentStatus.SUCCESS)).thenReturn(Optional.of(paid()));
 		assertThrows(ConflictException.class, () -> service.createPayment("C1001", req("SUCCESS"), "t"));
+		verify(repo, never()).saveAndFlush(any());
+		verify(reservations, never()).confirm(any());
+	}
+
+	@Test
+	void alreadyPaidPendingReservationRetriesConfirm() {
+		Payment existing = paid();
+		when(repo.findByReservationIdAndStatus(1001L, PaymentStatus.SUCCESS)).thenReturn(Optional.of(existing));
+		Payment result = service.createPayment("C1001", req("SUCCESS"), "t");
+		assertEquals(existing, result);
+		verify(reservations).confirm(1001L);
 		verify(repo, never()).saveAndFlush(any());
 	}
 	@Test
@@ -86,6 +110,15 @@ class PaymentServiceTest {
 		when(repo.existsByReservationIdAndStatus(1001L, PaymentStatus.SUCCESS)).thenReturn(true);
 		Payment p = service.createPayment("C1001", req("DECLINED"), "t");
 		assertEquals(PaymentStatus.DECLINED, p.getStatus());
+	}
+
+	@Test
+	void nonPositiveAmountIsRejected() {
+		ReservationViewDTO unpaid = reservation("PENDING_PAYMENT");
+		unpaid.setTotal(BigDecimal.ZERO);
+		when(reservations.get(any(), any())).thenReturn(unpaid);
+		assertThrows(BadRequestException.class, () -> service.createPayment("C1001", req("SUCCESS"), "t"));
+		verify(repo, never()).saveAndFlush(any());
 	}
 
 	@Test
@@ -122,10 +155,14 @@ class PaymentServiceTest {
 	}
 
 	@Test
-	void failedConfirmPropagates() {
+	void failedConfirmKeepsPaymentAndRetries() {
 		doThrow(new ConflictException("Reservation is no longer awaiting payment"))
+				.doNothing()
 				.when(reservations).confirm(1001L);
-		assertThrows(ConflictException.class, () -> service.createPayment("C1001", req("SUCCESS"), "t"));
+		Payment p = service.createPayment("C1001", req("SUCCESS"), "t");
+		assertEquals(PaymentStatus.SUCCESS, p.getStatus());
+		verify(repo).saveAndFlush(any(Payment.class));
+		verify(reservations, times(2)).confirm(1001L);
 	}
 
 	@Test

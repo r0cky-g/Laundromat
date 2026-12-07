@@ -25,7 +25,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             int machineId, ReservationStatus status, Instant atOrAfterStart, Instant beforeEnd);
 
     @Transactional
-    @Modifying
+    @Modifying(clearAutomatically = true)
     @Query(value = """
             UPDATE reservations SET status = 'CONFIRMED'
             WHERE id = :id AND status = 'PENDING_PAYMENT'
@@ -49,11 +49,5 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             """, nativeQuery = true)
     int finishPast(@Param("now") Instant now);
 
-    @Transactional
-    @Modifying
-    @Query(value = """
-            UPDATE reservations SET status = 'CANCELLED'
-            WHERE status = 'PENDING_PAYMENT' AND created_at <= :cutoff
-            """, nativeQuery = true)
-    int expireStalePending(@Param("cutoff") Instant cutoff);
+    List<Reservation> findByStatusAndCreatedAtLessThanEqual(ReservationStatus status, Instant cutoff);
 }

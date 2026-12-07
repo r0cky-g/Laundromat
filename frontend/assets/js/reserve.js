@@ -202,10 +202,12 @@ async function loadBookingPage() {
     }
     const machine = await api.get(`/api/machines/${machineId}`, { signal: AbortSignal.timeout(5000) });
     bookingTitle.textContent = `Reserve ${machineLabel(machine.machineId, machine.machineType)}`;
-    const available = machine.status === 'AVAIL';
-    showBookingStatus(reserveStatus, available ? '' : 'This machine is currently unavailable for reservation.');
-    slotSection.hidden = !available;
-    reserveButton.disabled = !available;
+    const unavailable = machine.status === 'MAINTENANCE' || machine.status === 'OUT_OF_SERVICE';
+    showBookingStatus(reserveStatus, unavailable
+      ? 'This machine is currently unavailable for reservation.'
+      : '');
+    slotSection.hidden = unavailable;
+    reserveButton.disabled = unavailable;
     await loadSchedule(machineId);
   } catch (error) {
     if (requireBookingLogin(error)) return;

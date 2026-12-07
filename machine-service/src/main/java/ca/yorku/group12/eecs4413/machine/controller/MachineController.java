@@ -143,8 +143,10 @@ public class MachineController {
 		if (duration <= 0) {
 			return error(HttpStatus.BAD_REQUEST, "Duration must be greater than zero");
 		}
-		if (machine.getStatus() != MachineStatus.RES) {
-			return error(HttpStatus.BAD_REQUEST, "Machine must be reserved before a cycle can start");
+		if (machine.getStatus() == MachineStatus.IN_USE
+				|| machine.getStatus() == MachineStatus.MAINTENANCE
+				|| machine.getStatus() == MachineStatus.OUT_OF_SERVICE) {
+			return error(HttpStatus.BAD_REQUEST, "Machine must be free or reserved before a cycle can start");
 		}
 		return machineService.startCycle(machineId, duration)
 				? ResponseEntity.ok("Cycle started")

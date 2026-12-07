@@ -17,6 +17,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
 	boolean existsByReservationIdAndStatus(Long reservationId, PaymentStatus status);
 
+	Optional<Payment> findByReservationIdAndStatus(Long reservationId, PaymentStatus status);
+
 	// Lock the payment so two admins cannot refund it at the same time.
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select payment from Payment payment where payment.paymentId = :id")

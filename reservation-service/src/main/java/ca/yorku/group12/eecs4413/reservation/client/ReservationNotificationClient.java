@@ -33,13 +33,13 @@ public class ReservationNotificationClient {
     }
 
     @Async
-    @TransactionalEventListener
+    @TransactionalEventListener(fallbackExecution = true)
     public void sendConfirmation(ReservationConfirmed event) {
         sendNotification("reservation-confirmed", event.reservationId(), event);
     }
 
     @Async
-    @TransactionalEventListener
+    @TransactionalEventListener(fallbackExecution = true)
     public void sendCancellation(ReservationCancelled event) {
         sendNotification("reservation-cancelled", event.reservationId(), event);
     }

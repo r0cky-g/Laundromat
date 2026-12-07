@@ -17,6 +17,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import ca.yorku.group12.eecs4413.reservation.repository.ReservationRepository;
+import ca.yorku.group12.eecs4413.reservation.service.ReservationService;
 
 @SpringJUnitConfig(SchedulingWiringTest.TestConfig.class)
 class SchedulingWiringTest {
@@ -29,16 +30,22 @@ class SchedulingWiringTest {
 		ReservationRepository reservationRepository() {
 			return Mockito.mock(ReservationRepository.class);
 		}
+
+		@Bean
+		ReservationService reservationService() {
+			return Mockito.mock(ReservationService.class);
+		}
 	}
 	
 	@MockitoBean ReservationRepository repo;
+	@MockitoBean ReservationService reserveService;
 
 	@Test
 	void jobsRunOnTheirOwn() {
 		await().atMost(Duration.ofSeconds(3))
 		       .untilAsserted(() -> {
 			       verify(repo, atLeastOnce()).finishPast(any());
-			       verify(repo, atLeastOnce()).expireStalePending(any());
+			       verify(reserveService, atLeastOnce()).expireUnpaid(any());
 		       });
 	}
 }

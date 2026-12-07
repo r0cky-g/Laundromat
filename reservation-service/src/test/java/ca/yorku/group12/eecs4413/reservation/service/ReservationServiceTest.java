@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
@@ -77,10 +78,7 @@ class ReservationServiceTest {
 	}
 
 	private MachineStatus nonAvailableStatus() {
-		return Arrays.stream(MachineStatus.values())
-				.filter(s -> s != MachineStatus.AVAIL)
-				.findFirst()
-				.orElseThrow();
+		return MachineStatus.MAINTENANCE;
 	}
 
 	private CreateReservationRequest request(Instant s, Instant e) {
@@ -429,5 +427,28 @@ class ReservationServiceTest {
 		when(repo.cancelIfActive(1L)).thenReturn(0);
 
 		assertThrows(ConflictException.class, () -> service.cancel(1L, "C1001"));
+	}
+
+	@Test
+	void expireUnpaidCancelsPendingAndPublishesEvent() {
+		Reservation stale = reservation("C1001", ReservationStatus.PENDING_PAYMENT, start);
+		stale.setMachineId(3);
+		stale.setEndTime(end);
+		org.springframework.test.util.ReflectionTestUtils.setField(stale, "id", 9L);
+		when(repo.findByStatusAndCreatedAtLessThanEqual(eq(ReservationStatus.PENDING_PAYMENT), any(Instant.class)))
+				.thenReturn(List.of(stale));
+		when(repo.cancelIfActive(9L)).thenReturn(1);
+
+		assertEquals(1, service.expireUnpaid(Instant.now()));
+		verify(events).publishEvent(any(ReservationService.ReservationCancelled.class));
+	}
+
+	@Test
+	void expireUnpaidDoesNothingWhenNoneAreStale() {
+		when(repo.findByStatusAndCreatedAtLessThanEqual(eq(ReservationStatus.PENDING_PAYMENT), any(Instant.class)))
+				.thenReturn(List.of());
+
+		assertEquals(0, service.expireUnpaid(Instant.now()));
+		verify(events, never()).publishEvent(any());
 	}
 }

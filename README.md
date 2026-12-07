@@ -1,48 +1,143 @@
 # Laundromat
 
-## Start the whole project with Docker Compose
+A self-serve laundromat web app. Customers register, book a washer or dryer, pay a simulated charge, and get email when the booking is confirmed, cancelled, or the cycle finishes. Administrators manage accounts, machines, payments, and refunds.
 
-Install Docker with the Compose plugin and start Docker. From the repository root, copy
-`.env.example` to `.env` (`cp .env.example .env` on macOS/Linux or
-`Copy-Item .env.example .env` in PowerShell). In `.env`, fill in the database passwords,
-`ADMIN_PASSWORD`, `JWT_SECRET`, and both internal API keys. Generate a separate random
-value for each required setting. On macOS/Linux, `openssl rand -hex 32` generates a value
-suitable for every required field. Keep `.env` local.
+The browser talks only to the website and API Gateway. Gateway routes each `/api/...` call to the matching Spring Boot service.
 
-To enable email, use the [project email settings](#configure-project-email) in the
-root `.env`. To enable the Laundry Assistant, follow the
-[shared Gemini setup](#configure-the-laundry-assistant). You can test registration,
-booking, and simulated payment before enabling either integration.
+```text
+Browser  -->  Frontend :8080  -->  Gateway :8081
+                                    |-- Account        :8082  (Postgres)
+                                    |-- Machine        :8083  (MySQL)
+                                    |-- Reservation    :8084  (Postgres)
+                                    |-- Payment        :8085  (Postgres)
+                                    |-- Assistant      :8086  (Gemini)
+                                    `-- Notification   :8087  (MySQL)
+```
 
-Start all services, both databases, and the website:
+Service-to-service calls (confirm a paid booking, look up an email, send mail) use a shared `X-Internal-Key`. User calls use a JWT signed with `JWT_SECRET`.
+
+**Pricing:** CAD $5.00 per hour, prorated by reserved minutes, plus 13% tax. Minimum slot is 30 minutes, on the hour or half hour (America/Toronto). A 30-minute booking is CAD $2.83; 60 minutes is CAD $5.65 including tax.
+
+---
+
+## Product flow
+
+1. Register. The signup page shows the numeric Account ID. Use that ID to log in (not email).
+2. Browse washers and dryers. Status comes from the machine service (`AVAIL`, `RES`, `IN_USE`, `MAINTENANCE`, `OUT_OF_SERVICE`).
+3. Reserve a future slot. The booking stays `PENDING_PAYMENT` for two minutes. Unpaid bookings expire automatically.
+4. Pay with a simulated **Success** or **Declined** outcome. Success confirms the reservation. Decline leaves it pending so the customer can try again.
+5. Cancel before the start time. Cancel does **not** refund. An administrator refunds a `SUCCESS` payment separately.
+6. An administrator starts a cycle on a machine that has a confirmed reservation now. When the cycle ends, the customer gets a completion email.
+7. **Notifications** shows delivery history. **Laundry Assistant** answers laundry and pricing questions (optional Gemini key).
+
+Built-in administrator: Account ID `1` and `ADMIN_PASSWORD` from `.env`. Add at least one washer or dryer before the first booking.
+
+---
+
+## Functional requirements
+
+Grouped the way the spec is numbered. Intentional product choices are called out.
+
+### Accounts (FR-01 to FR-13, FR-16 to FR-24)
+
+| ID | What the system does |
+| --- | --- |
+| FR-01 | Customer registration: first name, last name, email, password. Duplicate email is 409. |
+| FR-02 | Each account has a unique Account ID used at login. IDs are numeric (admin seed is `1`). |
+| FR-03–FR-04 | Login with Account ID and password. Passwords are BCrypt-hashed. Inactive accounts cannot sign in. |
+| FR-07–FR-10 | JWT (HS256) after login. Sign-out is client-side. Customers land on **My Reservations**; admins land on **Admin**. |
+| FR-11 | Signed-in customers view and update their own profile. |
+| FR-12–FR-13 | Customer can deactivate. They can request reactivation; an admin approves. |
+| FR-16, FR-23–FR-24 | Forgot password: request a 6-digit code (15-minute expiry, one-time) and set a new password. The request does not reveal whether the Account ID exists. |
+| FR-17–FR-22 | Admin-only: list/get customers, edit profile, activate/deactivate, create another administrator. |
+
+### Machines and reservations (FR-25 to FR-31)
+
+| ID | What the system does |
+| --- | --- |
+| FR-25 | Book a washer or dryer for a future slot of at least 30 minutes. Overlapping pending or confirmed slots are rejected. |
+| FR-26 | Public machine list and schedule. Maintenance and out-of-service machines cannot be booked. A machine that is reserved or in use now can still be booked for a later free window. |
+| FR-28 | Owner can cancel before the start time. Confirmed and pending bookings can be cancelled. Finished bookings cannot. |
+| FR-29–FR-30 | Machine status follows the confirmed schedule (`RES` while a confirmed window covers now). An admin starts and completes cycles. |
+| FR-31 | No edit-reservation API. Change a booking by cancelling and making a new one. |
+
+### Payments (FR-27, FR-32 to FR-40)
+
+| ID | What the system does |
+| --- | --- |
+| FR-27, FR-32 | Pay a pending reservation from the booking page. Outcome is simulated (`SUCCESS` or `DECLINED`). No card data is stored. |
+| FR-33 | Charge is the reservation total (must be greater than zero). Currency comes from the reservation (`CAD`). |
+| FR-35 | Every attempt is stored, including declines. |
+| FR-36 | At most one `SUCCESS` payment per reservation. After a refund, the unique success index no longer blocks a new payment, but the reservation must still be pending to pay again. |
+| FR-37–FR-38 | Admin lists payments and refunds `SUCCESS` only. Refund does not cancel the reservation (by design). |
+| FR-39–FR-40 | Successful payment confirms the reservation. If confirm fails after the payment row is saved, a later pay retry confirms instead of returning “already paid.” |
+
+### Notifications (FR-14, FR-15)
+
+| ID | What the system does |
+| --- | --- |
+| FR-14 | Emails: welcome after register, password-reset code, reservation confirmed, reservation cancelled (including unpaid expiry), cycle completed. |
+| FR-15 | Signed-in customers see notification history and delivery status (`PENDING`, `SENT`, `FAILED`). Reset-code bodies are not shown in history. |
+
+### Assistant
+
+Not numbered in the core FR list. Optional chat for care advice and the published price rules. It cannot book, pay, or read live machine or account data.
+
+---
+
+## How to run
+
+### Docker Compose (whole project)
+
+Install Docker with the Compose plugin and start Docker. From the repository root:
+
+```sh
+cp .env.example .env
+```
+
+On Windows PowerShell: `Copy-Item .env.example .env`.
+
+In `.env`, set a **different** random value for every password and key: `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `MYSQL_APP_PASSWORD`, `ADMIN_PASSWORD`, `JWT_SECRET`, `INTERNAL_RESERVE_API_KEY`, `INTERNAL_ACCOUNT_NOTIFICATION_API_KEY`. On macOS/Linux, `openssl rand -hex 32` is long enough for each field. Keep `.env` out of Git.
+
+Email and the assistant are optional. You can register, book, and simulate payment without them.
 
 ```sh
 docker compose up --build --wait
 ```
 
-Open [http://localhost:8080](http://localhost:8080). The website also proxies API requests
-to the gateway. If that port is taken, change `FRONTEND_PORT` in `.env` and use that port
-in your browser. The database and backend ports are available on the Compose network.
+Open [http://localhost:8080](http://localhost:8080). The site proxies API calls to the gateway. If 8080 is taken, set `FRONTEND_PORT` in `.env`.
 
-On a fresh database, log in as the built-in administrator with Account ID `1` and the
-`ADMIN_PASSWORD` from `.env`. Use **Admin → Machines** to add a washer or dryer before
-creating the first reservation. The admin password is used when the account is created.
+On a fresh database, log in as Account ID `1` with `ADMIN_PASSWORD`. Use **Admin → Machines** to add a washer or dryer before the first reservation.
 
-Use `docker compose ps` to check startup and `docker compose logs <service>` for details.
-`docker compose down` stops the project and keeps the data volumes.
+```sh
+docker compose ps
+docker compose logs <service>
+docker compose down          # keeps database volumes
+```
 
-The standalone Maven and Live Server instructions below are for running individual
-services outside Docker.
+### Configure project email
 
-## Configure the Laundry Assistant
+Signup, reservation, cycle-complete, and password-reset messages are sent from Notification Service. For a shared demo, only the person running that service needs SMTP settings. Testers register with their own inbox.
 
-The team uses a Gemini API key created under the project Google account. The person
-running the Assistant Service sets the shared key as `GEMINI_API_KEY` in the Git-ignored
-root `.env`. Anyone using that shared running site can open the Laundry Assistant directly.
+In the root `.env`:
 
-If you run your own backend, use the same team key in its server environment. For a
-standalone run with Java 21 and Maven, start the backend from the repository root in
-the same terminal where you set the key.
+```dotenv
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=absolutelandry12@gmail.com
+MAIL_PASSWORD=your_project_gmail_app_password
+MAIL_FROM=absolutelandry12@gmail.com
+```
+
+Use a Gmail app password without spaces. Recreate or restart Notification Service after changing mail settings.
+
+**Check it:** register and look for the welcome mail and your Account ID. **Forgot password?** sends a six-digit code. A successful simulated payment sends a confirmation; it also appears on **Notifications**.
+
+### Configure the Laundry Assistant
+
+Set `GEMINI_API_KEY` in the root `.env` (Compose) or in the environment of `advancefeature-service`. The default model is `gemini-3.5-flash-lite`. Keep the key out of frontend files and Git.
+
+With Compose, restart after adding the key. For a standalone Java 21 + Maven run from the repo root:
 
 **macOS (zsh)**
 
@@ -59,56 +154,25 @@ $env:GEMINI_API_KEY = Read-Host "Gemini API key" -MaskInput
 mvn -pl advancefeature-service spring-boot:run
 ```
 
-Paste your key at the prompt and press Enter. Keep it out of frontend files and Git. The backend listens on `127.0.0.1:8086` and uses `gemini-3.5-flash-lite` by default.
+The assistant listens on `8086`. Start API Gateway as well (`mvn -pl api-gateway spring-boot:run`) so the site on Live Server can reach `/api/assistant/chat` through `8081`. Try **Hello** and **Fees** on the Laundry Assistant page.
 
-Keep the assistant service running and start API Gateway in a separate terminal at the repository root.
+### Standalone Maven (one service)
 
-```sh
-mvn -pl api-gateway spring-boot:run
-```
+Need Java 21 and Maven. Each service has its own database and `application.properties` defaults for local ports.
 
-In VS Code, open `frontend/index.html` with Live Server and click **Laundry Assistant**. The page sends requests through Gateway on port `8081`. Try **Hello** and **Fees** to check that the assistant replies and explains the 30-minute minimum.
+| Service | Port | Database |
+| --- | --- | --- |
+| api-gateway | 8081 | none |
+| account-service | 8082 | Postgres |
+| machine-service | 8083 | MySQL |
+| reservation-service | 8084 | Postgres |
+| payment-service | 8085 | Postgres |
+| advancefeature-service | 8086 | none |
+| notification-service | 8087 | MySQL |
 
-## Configure project email
+Set the same `JWT_SECRET` (at least 32 characters) on Account, Gateway, Machine, Reservation, Payment, and Notification. Set the same `INTERNAL_RESERVE_API_KEY` on Account, Machine, Reservation, Payment, and Notification. Set the same `INTERNAL_ACCOUNT_NOTIFICATION_API_KEY` on Account and Notification (registration and password-reset mail).
 
-Absolute Laundry sends signup, reservation, cycle completion, and password reset emails from
-`absolutelandry12@gmail.com`. Each message goes to the customer's registered email
-address. For a shared demo, only the person running Notification Service needs the
-project Gmail app password. Anyone testing in the browser can register with their own
-email address and receive messages from the project mailbox.
-
-### Docker Compose
-
-Use these settings in the repository root `.env`:
-
-```dotenv
-MAIL_HOST=smtp.gmail.com
-MAIL_PORT=587
-MAIL_USERNAME=absolutelandry12@gmail.com
-MAIL_PASSWORD=your_project_gmail_app_password
-MAIL_FROM=absolutelandry12@gmail.com
-```
-
-Replace the password placeholder with the project's Gmail app password, without the
-spaces used to group it. Keep the actual password in the Git-ignored `.env`.
-Compose passes these settings to Notification Service. If email is already configured
-there, use the existing values.
-
-### Standalone Maven
-
-Notification Service listens on port `8087` by default. Create a local MySQL database
-named `notification_db` and give your database user access to it. Flyway creates the
-notification table at startup. Add the same SMTP settings above to
-`notification-service/.env` along with these settings:
-
-```dotenv
-NOTIFICATION_DB_URL=jdbc:mysql://localhost:3306/notification_db
-NOTIFICATION_DB_USERNAME=notification_service
-NOTIFICATION_DB_PASSWORD='your_mysql_password'
-INTERNAL_ACCOUNT_NOTIFICATION_API_KEY=replace_with_a_shared_secret
-```
-
-On macOS, load the file and start the service from the repository root:
+Example (Notification Service on macOS), after creating `notification_db` and putting SMTP plus DB settings in `notification-service/.env`:
 
 ```zsh
 (
@@ -119,26 +183,6 @@ On macOS, load the file and start the service from the repository root:
 )
 ```
 
-On Windows, set the same variables in your PowerShell session or IDE run configuration
-before starting the module with Maven.
+From the repo root, `mvn -pl <module> spring-boot:run` starts one module. Point the frontend at the gateway: with Live Server, open `frontend/index.html` (CORS defaults include `http://localhost:5500`).
 
-For signup and password reset, set the same `INTERNAL_ACCOUNT_NOTIFICATION_API_KEY` in the
-Account Service environment. Account Service calls Notification Service at
-`http://localhost:8087` by default. Set `NOTIFICATION_SERVICE_URL` in the Account
-Service environment if Notification Service uses a different address.
-
-### Test a notification in the browser
-
-Register with an email you can check. Your Account ID appears on the signup page and in
-the **Welcome to Absolute Laundry** email. To test password reset, open **Forgot password?**
-on the login page, enter your Account ID, and look for the six-digit code in your inbox.
-To check a reservation confirmation, book a machine, complete a simulated successful
-payment, and look for the confirmation in your inbox and on the **Notifications** page.
-
-## Connect reservation and cycle notifications
-
-Set the same random `INTERNAL_RESERVE_API_KEY` in the Account, Machine, Reservation, Payment, and Notification Service environments. This key protects service-to-service calls for bookings and notifications. Registration and password reset use `INTERNAL_ACCOUNT_NOTIFICATION_API_KEY` as described above.
-
-Set the same random `JWT_SECRET` (at least 32 bytes) in Account Service, API Gateway, Machine Service, Reservation Service, Payment Service, and Notification Service. Log in through the frontend and open **Notifications** to see the signed-in account's delivery history.
-
-Run the services with their usual databases. After a successful simulated payment, Reservation Service sends an asynchronous notification after committing the reservation. Machine Service records the reservation's account when the cycle starts and sends a separate notification after the cycle finishes. An already-running cycle from before this change has no stored recipient and finishes without sending a completion email.
+After a successful simulated payment, Reservation Service emails confirmation once the booking is committed. Machine Service stores the reservation’s account when the cycle starts and emails when the cycle finishes.

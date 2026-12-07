@@ -21,7 +21,7 @@ public class CycleCompletionNotifier {
 
     // Send the completion notice after the machine status has been saved.
     @Async
-    @TransactionalEventListener
+    @TransactionalEventListener(fallbackExecution = true)
     public void notifyCompleted(CycleCompleted event) {
         try {
             accounts.findEmail(event.accountId()).ifPresent(email ->

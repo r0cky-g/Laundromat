@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,9 +28,6 @@ class MachineServiceScheduleTest {
 
 	@Mock
 	private MachineRepository machineRepository;
-
-	@Mock
-	private CycleSimulator cycleSimulator;
 
 	@Mock
 	private ReservationClient reservationClient;
@@ -82,6 +80,15 @@ class MachineServiceScheduleTest {
 				7,
 				Instant.parse("2026-12-06T15:00:00Z"),
 				Instant.parse("2026-12-06T16:00:00Z")));
+	}
+
+	@Test
+	void startCycleUsesActiveReservationWhenMachineIsAvailable() {
+		when(reservationClient.findActiveAccountId(7)).thenReturn(Optional.of("1"));
+		when(machineRepository.startCycleIfIdle(eq(7), eq(MachineStatus.IN_USE), any(Instant.class), eq("1")))
+				.thenReturn(1);
+
+		assertTrue(machineService.startCycle(7, 45));
 	}
 
 	@Test

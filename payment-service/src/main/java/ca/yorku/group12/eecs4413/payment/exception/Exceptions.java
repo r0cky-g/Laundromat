@@ -5,6 +5,11 @@ public class Exceptions {
 	private Exceptions() {
 	}
 
+	/** HTTP 400 */
+	public static class BadRequestException extends RuntimeException {
+		public BadRequestException(String message) { super(message); }
+	}
+
 	/** HTTP 404 */
 	public static class NotFoundException extends RuntimeException {
 		public NotFoundException(String message) { super(message); }

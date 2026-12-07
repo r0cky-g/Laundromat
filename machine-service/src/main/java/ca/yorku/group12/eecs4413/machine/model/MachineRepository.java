@@ -45,11 +45,13 @@ public interface MachineRepository extends JpaRepository<Machine, Integer> {
         m.cycleEndsAt = :cycleEndsAt,
         m.cycleAccountId = :accountId
         WHERE m.machineId = :machineId
-        AND m.status = :expectedStatus
+        AND m.status IN (
+            ca.yorku.group12.eecs4413.machine.model.MachineStatus.AVAIL,
+            ca.yorku.group12.eecs4413.machine.model.MachineStatus.RES
+        )
         """)
-int startCycleIfReserved(
+int startCycleIfIdle(
         @Param("machineId") int machineId,
-        @Param("expectedStatus") MachineStatus expectedStatus,
         @Param("newStatus") MachineStatus newStatus,
         @Param("cycleEndsAt") Instant cycleEndsAt,
         @Param("accountId") String accountId);

@@ -161,6 +161,25 @@ public class ReservationService {
 
         return reserveMap.toResponse(cancelled);
 	}
+
+    @Transactional
+    public int expireUnpaid(Instant cutoff) {
+        List<Reservation> stale = reserveRepo.findByStatusAndCreatedAtLessThanEqual(
+                ReservationStatus.PENDING_PAYMENT, cutoff);
+        int expired = 0;
+        for (Reservation reservation : stale) {
+            if (reservation.getId() == null) {
+                continue;
+            }
+            int updated = reserveRepo.cancelIfActive(reservation.getId());
+            if (updated == 1) {
+                events.publishEvent(new ReservationCancelled(reservation.getId(), reservation.getAccountId(),
+                        reservation.getMachineId(), reservation.getStartTime(), reservation.getEndTime()));
+                expired++;
+            }
+        }
+        return expired;
+    }
     
 	private UserReservationsResponse groupReservations(List<Reservation> reservations) {
 	    Map<ReservationStatus, List<ReservationResponse>> byStatus = reservations.stream()

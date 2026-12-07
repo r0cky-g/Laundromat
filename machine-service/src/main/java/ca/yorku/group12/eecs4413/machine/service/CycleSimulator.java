@@ -1,12 +1,8 @@
 package ca.yorku.group12.eecs4413.machine.service;
 
-import ca.yorku.group12.eecs4413.machine.model.MachineStatus;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import org.springframework.scheduling.annotation.Scheduled;
 
 @Component

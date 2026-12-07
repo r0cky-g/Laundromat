@@ -173,9 +173,8 @@ public class MachineService {
 
         Instant cycleEndsAt = Instant.now().plus(Duration.ofMinutes(duration));
 
-        int updated = machineRepository.startCycleIfReserved(
+        int updated = machineRepository.startCycleIfIdle(
                 machineId,
-                MachineStatus.RES,
                 MachineStatus.IN_USE,
                 cycleEndsAt,
                 accountId.get());
@@ -208,6 +207,7 @@ public class MachineService {
         machine.setStatus(MachineStatus.AVAIL);
         machine.setCycleEndsAt(null);
         machine.setCycleAccountId(null);
+        machineRepository.save(machine);
         // Older cycles may have started before we saved an account ID.
         if (accountId != null) {
             events.publishEvent(new CycleCompleted(machineId, accountId));
@@ -271,12 +271,4 @@ public class MachineService {
     private static boolean followsSchedule(MachineStatus status) {
         return status == MachineStatus.AVAIL || status == MachineStatus.RES;
     }
-
-
-    private static boolean canBook(MachineStatus status) {
-        return status == MachineStatus.AVAIL
-                || status == MachineStatus.RES
-                || status == MachineStatus.IN_USE;
-    }
-    
 }

@@ -3,6 +3,7 @@ package ca.yorku.group12.eecs4413.machine.service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -29,6 +30,7 @@ public class NotificationClient {
 			http.post()
 					.uri("/internal/notifications/cycle-completed")
 					.header("X-Internal-Key", internalKey)
+					.contentType(MediaType.APPLICATION_JSON)
 					.body(new CycleCompletionNotice(accountId, email, machineId))
 					.retrieve()
 					.toBodilessEntity();

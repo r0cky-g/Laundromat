@@ -9,8 +9,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Date;
 import java.util.UUID;
 
 import org.h2.jdbcx.JdbcDataSource;
@@ -23,9 +29,13 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import ca.yorku.group12.eecs4413.notification.controller.NotificationController;
 import ca.yorku.group12.eecs4413.notification.repository.NotificationRepository;
 import ca.yorku.group12.eecs4413.notification.service.NotificationService;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 
 class NotificationDeliveryTests {
 
@@ -78,6 +88,39 @@ class NotificationDeliveryTests {
         assertEquals("SENT", record.status());
         assertEquals(message.getValue().getText(), service.getDetail(id, "123").orElseThrow().message());
         assertTrue(service.getDetail(id, "456").isEmpty());
+    }
+
+    @Test
+    void protectsNotificationHistoryAndDetailsByAccount() throws Exception {
+        long firstId = service.sendRegistrationEmail("101", "first@example.invalid");
+        long secondId = service.sendRegistrationEmail("202", "second@example.invalid");
+        String secret = "notification-history-test-signing-key";
+        var key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        String token = Jwts.builder()
+                .subject("101")
+                .expiration(Date.from(Instant.now().plusSeconds(300)))
+                .signWith(key)
+                .compact();
+        String authorization = "Bearer " + token;
+        var mvc = MockMvcBuilders.standaloneSetup(new NotificationController(service, secret)).build();
+
+        mvc.perform(get("/api/notifications"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/notifications/{notificationId}", firstId))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(get("/api/notifications").header("Authorization", authorization))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].notificationId").value((int) firstId));
+        mvc.perform(get("/api/notifications/{notificationId}", firstId)
+                .header("Authorization", authorization))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notificationId").value((int) firstId))
+                .andExpect(jsonPath("$.status").value("SENT"));
+        mvc.perform(get("/api/notifications/{notificationId}", secondId)
+                .header("Authorization", authorization))
+                .andExpect(status().isNotFound());
     }
 
     // Check the email body and saved history separately.

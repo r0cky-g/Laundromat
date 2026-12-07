@@ -42,6 +42,14 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     int cancelIfActive(@Param("id") long id);
 
     @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query(value = """
+            UPDATE reservations SET status = 'CANCELLED'
+            WHERE id = :id AND status = 'PENDING_PAYMENT'
+            """, nativeQuery = true)
+    int cancelIfPending(@Param("id") long id);
+
+    @Transactional
     @Modifying
     @Query(value = """
             UPDATE reservations SET status = 'FINISHED'

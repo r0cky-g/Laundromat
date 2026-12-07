@@ -437,10 +437,22 @@ class ReservationServiceTest {
 		org.springframework.test.util.ReflectionTestUtils.setField(stale, "id", 9L);
 		when(repo.findByStatusAndCreatedAtLessThanEqual(eq(ReservationStatus.PENDING_PAYMENT), any(Instant.class)))
 				.thenReturn(List.of(stale));
-		when(repo.cancelIfActive(9L)).thenReturn(1);
+		when(repo.cancelIfPending(9L)).thenReturn(1);
 
 		assertEquals(1, service.expireUnpaid(Instant.now()));
 		verify(events).publishEvent(any(ReservationService.ReservationCancelled.class));
+	}
+
+	@Test
+	void expireUnpaidDoesNotNotifyWhenPaymentWasConfirmed() {
+		Reservation stale = reservation("C1001", ReservationStatus.PENDING_PAYMENT, start);
+		org.springframework.test.util.ReflectionTestUtils.setField(stale, "id", 9L);
+		when(repo.findByStatusAndCreatedAtLessThanEqual(eq(ReservationStatus.PENDING_PAYMENT), any(Instant.class)))
+				.thenReturn(List.of(stale));
+		when(repo.cancelIfPending(9L)).thenReturn(0);
+
+		assertEquals(0, service.expireUnpaid(Instant.now()));
+		verify(events, never()).publishEvent(any());
 	}
 
 	@Test

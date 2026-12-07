@@ -171,7 +171,8 @@ public class ReservationService {
             if (reservation.getId() == null) {
                 continue;
             }
-            int updated = reserveRepo.cancelIfActive(reservation.getId());
+            // Payment may have confirmed the reservation since we read it.
+            int updated = reserveRepo.cancelIfPending(reservation.getId());
             if (updated == 1) {
                 events.publishEvent(new ReservationCancelled(reservation.getId(), reservation.getAccountId(),
                         reservation.getMachineId(), reservation.getStartTime(), reservation.getEndTime()));

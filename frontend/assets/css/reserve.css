@@ -19,6 +19,17 @@
   margin-top: var(--space-4);
 }
 
+.reserve-slot-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--space-3);
+}
+
+.reserve-slot-fields > .form-group {
+  margin-top: 0;
+  min-width: 0;
+}
+
 .reservation-details {
   display: grid;
   grid-template-columns: auto 1fr;

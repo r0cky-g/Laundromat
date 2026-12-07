@@ -26,13 +26,29 @@
           </div>
           <form class="card__body reserve-form" id="reserve-form" method="post" aria-describedby="slot-hint">
             <p class="form-hint" id="slot-hint">Choose times on the hour or half hour. The minimum is 30 minutes. Times use your device’s time zone.</p>
-            <div class="form-group">
-              <label class="form-label" for="startTime">Start time</label>
-              <input class="form-input" id="startTime" name="startTime" type="datetime-local" step="1800" required>
+            <div class="reserve-slot-fields">
+              <div class="form-group">
+                <label class="form-label" for="startDate">Start date</label>
+                <input class="form-input" id="startDate" name="startDate" type="date" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="startTime">Start time</label>
+                <select class="form-select" id="startTime" name="startTime" required>
+                  <option value="">Select a time</option>
+                </select>
+              </div>
             </div>
-            <div class="form-group">
-              <label class="form-label" for="endTime">End time</label>
-              <input class="form-input" id="endTime" name="endTime" type="datetime-local" step="1800" required>
+            <div class="reserve-slot-fields">
+              <div class="form-group">
+                <label class="form-label" for="endDate">End date</label>
+                <input class="form-input" id="endDate" name="endDate" type="date" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="endTime">End time</label>
+                <select class="form-select" id="endTime" name="endTime" required>
+                  <option value="">Select a time</option>
+                </select>
+              </div>
             </div>
             <button class="btn btn--primary" id="reserve-submit" type="submit" disabled>Reserve time slot</button>
             <p class="text-sm" id="slot-status" role="status"></p>

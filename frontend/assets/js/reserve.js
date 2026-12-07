@@ -14,6 +14,36 @@ const scheduleStatus = document.getElementById('schedule-status');
 const scheduleList = document.getElementById('schedule-list');
 const bookingBadge = document.getElementById('booking-status');
 const chooseAgain = document.getElementById('choose-again');
+const { startDate, startTime, endDate, endTime } = reserveForm.elements;
+const slotTime = new Intl.DateTimeFormat('en-CA', {
+  hour: 'numeric', minute: '2-digit', timeZone: 'UTC',
+});
+
+// Offer half-hour slots for the selected date.
+for (let hour = 0; hour < 24; hour++) {
+  for (const minute of [0, 30]) {
+    const value = [hour, minute].map(part => String(part).padStart(2, '0')).join(':');
+    const label = slotTime.format(new Date('2000-01-01T' + value + ':00Z'));
+    startTime.add(new Option(label, value));
+    endTime.add(new Option(label, value));
+  }
+}
+
+const now = new Date();
+const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+  .map(part => String(part).padStart(2, '0')).join('-');
+startDate.min = today;
+startDate.value = today;
+endDate.min = today;
+endDate.value = today;
+
+startDate.addEventListener('change', () => {
+  const previousStart = endDate.min;
+  endDate.min = startDate.value || today;
+  if (endDate.value === previousStart || endDate.value < endDate.min) {
+    endDate.value = endDate.min;
+  }
+});
 
 function readBookingId(key) {
   const value = bookingParams.get(key);
@@ -41,6 +71,10 @@ function showBookingStatus(element, message, isError = false) {
   element.classList.toggle('form-error', isError);
   element.textContent = message;
 }
+
+reserveForm.addEventListener('change', () => {
+  if (slotStatus.classList.contains('form-error')) showBookingStatus(slotStatus, '');
+});
 
 // Convert the browser time to the timestamp used by the API.
 function readLocalSlot(value) {
@@ -107,8 +141,8 @@ reserveForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (reserveButton.disabled) return;
   const machineId = readBookingId('machineId');
-  const start = readLocalSlot(reserveForm.elements.startTime.value);
-  const end = readLocalSlot(reserveForm.elements.endTime.value);
+  const start = readLocalSlot(startDate.value + 'T' + startTime.value);
+  const end = readLocalSlot(endDate.value + 'T' + endTime.value);
   if (!start || !end || start.getTime() <= Date.now() || end - start < 30 * 60_000) {
     showBookingStatus(slotStatus, 'Choose a future time slot of at least 30 minutes on the hour or half hour.', true);
     return;

@@ -14,6 +14,7 @@ const scheduleStatus = document.getElementById('schedule-status');
 const scheduleList = document.getElementById('schedule-list');
 const bookingBadge = document.getElementById('booking-status');
 const chooseAgain = document.getElementById('choose-again');
+let scheduleRequest;
 const { startDate, startTime, endDate, endTime } = reserveForm.elements;
 const slotTime = new Intl.DateTimeFormat('en-CA', {
   hour: 'numeric', minute: '2-digit', timeZone: 'UTC',
@@ -88,8 +89,14 @@ function readLocalSlot(value) {
 
 async function loadSchedule(machineId) {
   scheduleSection.hidden = false;
+  scheduleRequest?.abort();
+  const request = new AbortController();
+  scheduleRequest = request;
   try {
-    const slots = await api.get(`/api/reservations/machine/${machineId}/schedule`, { signal: AbortSignal.timeout(5000) });
+    const slots = await api.get(`/api/reservations/machine/${machineId}/schedule`, {
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(5000)]),
+    });
+    if (request.signal.aborted) return;
     const upcoming = slots.filter(slot => Date.parse(slot.endTime) > Date.now())
       .sort((first, second) => Date.parse(first.startTime) - Date.parse(second.startTime));
     scheduleList.replaceChildren(...upcoming.map(slot => {
@@ -99,6 +106,7 @@ async function loadSchedule(machineId) {
     }));
     scheduleStatus.textContent = upcoming.length ? '' : 'No upcoming confirmed time slots.';
   } catch {
+    if (request.signal.aborted) return;
     scheduleStatus.textContent = 'Could not load the schedule. Availability will be checked when you reserve.';
   }
 }
@@ -198,6 +206,7 @@ paymentForm.addEventListener('submit', async event => {
       throw new Error('Missing reservation confirmation');
     }
     showBookingStatus(paymentStatus, 'Simulated payment succeeded. Your reservation is confirmed.');
+    await loadSchedule(reservation.machineId);
   } catch (error) {
     if (requireBookingLogin(error)) return;
     try {
@@ -206,6 +215,7 @@ paymentForm.addEventListener('submit', async event => {
         showBookingStatus(paymentStatus, reservation.status === 'CANCELLED'
           ? 'This reservation has been cancelled. Choose another time.'
           : 'Your reservation was confirmed.');
+        await loadSchedule(reservation.machineId);
         return;
       }
     } catch (statusError) {

@@ -42,7 +42,7 @@ loginForm.addEventListener('submit', async event => {
     } else if (next === 'account') {
       window.location.href = './account.html';
     } else {
-      window.location.href = account.role === 'ADMIN' ? './admin.html' : '../index.html';
+      window.location.href = auth.getLandingPage(account.role);
     }
   } catch (error) {
     loginStatus.classList.add('form-error');

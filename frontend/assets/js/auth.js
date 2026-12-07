@@ -67,12 +67,17 @@ function requireAuth() {
   }
 }
 
-// Send signed-in users to the dashboard
+// Use the page that matches the signed-in user's role.
+function getLandingPage(role) {
+  return new URL(role === 'ADMIN' ? 'admin.html' : 'reservations.html', authPages);
+}
+
+// Send signed-in users to their landing page.
 function requireGuest() {
   if (isLoggedIn()) {
-    window.location.href = new URL('dashboard.html', authPages);
+    window.location.href = getLandingPage(getUser()?.role);
   }
 }
 
 // Let other pages use these functions
-window.auth = { getToken, setToken, getUser, setUser, isLoggedIn, logout, requireAuth, requireGuest };
+window.auth = { getToken, setToken, getUser, setUser, isLoggedIn, logout, requireAuth, requireGuest, getLandingPage };

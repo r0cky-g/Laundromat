@@ -1,4 +1,4 @@
-package ca.yorku.group12.eecs4413.reservation;
+package ca.yorku.group12.eecs4413.reservation.scheduler;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,7 +10,6 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import ca.yorku.group12.eecs4413.reservation.scheduler.ReservationExpiryJob;
 import ca.yorku.group12.eecs4413.reservation.service.ReservationService;
 
 class ReservationExpiryJobTest {

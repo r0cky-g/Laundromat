@@ -59,7 +59,7 @@ Grouped the way the spec is numbered. Intentional product choices are called out
 | FR-26 | Public machine list and schedule. Maintenance and out-of-service machines cannot be booked. A machine that is reserved or in use now can still be booked for a later free window. |
 | FR-28 | Owner can cancel before the start time. Confirmed and pending bookings can be cancelled. Finished bookings cannot. |
 | FR-29–FR-30 | Machine status follows the confirmed schedule (`RES` while a confirmed window covers now). An admin starts and completes cycles. |
-| FR-31 | No edit-reservation API. Change a booking by cancelling and making a new one. |
+| FR-31 | Change a booking by cancelling and making a new one. |
 
 ### Payments (FR-27, FR-32 to FR-40)
 

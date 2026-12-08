@@ -15,6 +15,7 @@ const scheduleList = document.getElementById('schedule-list');
 const bookingBadge = document.getElementById('booking-status');
 const chooseAgain = document.getElementById('choose-again');
 let scheduleRequest;
+let selectedMachine;
 const { startDate, startTime, endDate, endTime } = reserveForm.elements;
 const slotTime = new Intl.DateTimeFormat('en-CA', {
   hour: 'numeric', minute: '2-digit', timeZone: 'UTC',
@@ -155,6 +156,11 @@ reserveForm.addEventListener('submit', async event => {
     showBookingStatus(slotStatus, 'Choose a future time slot of at least 30 minutes on the hour or half hour.', true);
     return;
   }
+  const cycleEndsAt = selectedMachine?.cycleEndsAt && Date.parse(selectedMachine.cycleEndsAt);
+  if (selectedMachine?.status === 'IN_USE' && (!cycleEndsAt || start.getTime() < cycleEndsAt && end.getTime() > Date.now())) {
+    showBookingStatus(slotStatus, 'This machine is in use. Choose a time after the current cycle.', true);
+    return;
+  }
 
   reserveButton.disabled = true;
   showBookingStatus(slotStatus, 'Reserving your time slot…');
@@ -177,7 +183,7 @@ reserveForm.addEventListener('submit', async event => {
       }
     }
     showBookingStatus(slotStatus, error instanceof ApiError && error.status === 409
-      ? 'This machine or time slot is unavailable. Choose another time.'
+      ? 'That time overlaps a reserved slot or the current cycle. Choose another time.'
       : 'Could not reserve the selected time slot. Check the time and try again.', true);
   } finally {
     reserveButton.disabled = slotSection.hidden;
@@ -245,11 +251,17 @@ async function loadBookingPage() {
       return;
     }
     const machine = await api.get(`/api/machines/${machineId}`, { signal: AbortSignal.timeout(5000) });
+    selectedMachine = machine;
     bookingTitle.textContent = `Reserve ${machineLabel(machine.machineId, machine.machineType)}`;
     const unavailable = machine.status === 'MAINTENANCE' || machine.status === 'OUT_OF_SERVICE';
+    const statusNote = machine.status === 'IN_USE'
+      ? 'This machine is in use. You can still reserve a later slot that starts after the current cycle.'
+      : machine.status === 'RES'
+        ? 'This machine has a current reservation. You can still book a slot that does not overlap an existing one.'
+        : '';
     showBookingStatus(reserveStatus, unavailable
       ? 'This machine is currently unavailable for reservation.'
-      : '');
+      : statusNote);
     slotSection.hidden = unavailable;
     reserveButton.disabled = unavailable;
     await loadSchedule(machineId);

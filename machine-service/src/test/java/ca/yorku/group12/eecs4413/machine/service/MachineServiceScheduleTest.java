@@ -69,6 +69,20 @@ class MachineServiceScheduleTest {
 	}
 
 	@Test
+	void inUseMachineCanBeBookedAfterTheCurrentCycle() {
+		Machine machine = machine(MachineStatus.IN_USE);
+		machine.setCycleEndsAt(Instant.parse("2026-12-06T14:30:00Z"));
+		when(machineRepository.findById(7)).thenReturn(Optional.of(machine));
+		when(reservationClient.checkReservation(anyInt(), any(Instant.class), any(Instant.class)))
+				.thenReturn(true);
+
+		assertTrue(machineService.checkAvailability(
+				7,
+				Instant.parse("2026-12-06T15:00:00Z"),
+				Instant.parse("2026-12-06T16:00:00Z")));
+	}
+
+	@Test
 	void reservedMachineCanBeBookedWhenTheWindowDoesNotOverlap() {
 		Machine machine = machine(MachineStatus.RES);
 		when(machineRepository.findById(7)).thenReturn(Optional.of(machine));

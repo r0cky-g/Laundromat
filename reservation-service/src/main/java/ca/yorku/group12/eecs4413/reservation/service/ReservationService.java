@@ -81,6 +81,14 @@ public class ReservationService {
         if (machine.getStatus() == MachineStatus.OUT_OF_SERVICE || machine.getStatus() == MachineStatus.MAINTENANCE)
             throw new ConflictException("Machine is not available");
 
+        if (machine.getStatus() == MachineStatus.IN_USE) {
+            Instant cycleEnd = machine.getCycleEndsAt();
+            if (cycleEnd == null
+                    || (req.getStartTime().isBefore(cycleEnd) && req.getEndTime().isAfter(Instant.now()))) {
+                throw new ConflictException("That time slot overlaps the current cycle");
+            }
+        }
+
         Price price = pricing.quote(req.getStartTime(), req.getEndTime());
 
         Reservation r = new Reservation();

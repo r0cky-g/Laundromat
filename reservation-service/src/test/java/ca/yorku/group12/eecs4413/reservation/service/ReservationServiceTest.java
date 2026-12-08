@@ -286,6 +286,34 @@ class ReservationServiceTest {
 	}
 
 	@Test
+	void createAllowsReservedMachineWhenSlotDoesNotOverlap() {
+		when(machineClient.findById(3)).thenReturn(Optional.of(machine(MachineStatus.RES)));
+
+		assertDoesNotThrow(() -> service.createReservation("C1001", request(start, end)));
+		verify(repo).saveAndFlush(any(Reservation.class));
+	}
+
+	@Test
+	void createAllowsInUseMachineAfterTheCurrentCycle() {
+		MachineViewDTO inUse = machine(MachineStatus.IN_USE);
+		inUse.setCycleEndsAt(Instant.now().plus(20, ChronoUnit.MINUTES));
+		when(machineClient.findById(3)).thenReturn(Optional.of(inUse));
+
+		assertDoesNotThrow(() -> service.createReservation("C1001", request(start, end)));
+		verify(repo).saveAndFlush(any(Reservation.class));
+	}
+
+	@Test
+	void createRejectsInUseMachineWhenSlotOverlapsTheCycle() {
+		MachineViewDTO inUse = machine(MachineStatus.IN_USE);
+		inUse.setCycleEndsAt(start.plus(15, ChronoUnit.MINUTES));
+		when(machineClient.findById(3)).thenReturn(Optional.of(inUse));
+
+		assertThrows(ConflictException.class, () -> service.createReservation("C1001", request(start, end)));
+		verify(repo, never()).saveAndFlush(any());
+	}
+
+	@Test
 	void createTurnsExclusionViolationIntoConflict() {
 		when(repo.saveAndFlush(any(Reservation.class))).thenThrow(
 				new DataIntegrityViolationException("overlap", new SQLException("overlap", "23P01")));

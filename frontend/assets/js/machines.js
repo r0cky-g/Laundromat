@@ -33,8 +33,8 @@ function renderMachineList(machines, canReserve = false) {
       badge.textContent = status;
       badge.classList.add(`badge--${variant}`);
       if (type === 'D') card.querySelector('.machine-icon').classList.add('machine-icon--dryer');
-      // Only available machines from the service can be booked.
-      if (canReserve && machine.status === 'AVAIL') {
+      // In-use and reserved machines can still be booked for a later, non-overlapping slot.
+      if (canReserve && machine.status !== 'MAINTENANCE' && machine.status !== 'OUT_OF_SERVICE') {
         const reserve = card.querySelector('.machine-reserve');
         reserve.href = `./reserve.html?${new URLSearchParams({ machineId: machine.machineId })}`;
         reserve.setAttribute('aria-label', `Reserve ${card.querySelector('h3').textContent}`);
@@ -57,7 +57,7 @@ async function loadMachineStatuses() {
     ]);
     if (!Array.isArray(washers) || !Array.isArray(dryers)) throw new Error('Expected machine lists');
     renderMachineList([...washers, ...dryers], true);
-    machineFeed.textContent = 'Showing statuses from the machine service.';
+    machineFeed.textContent = '';
   } catch {
     // Show the preview machines when the service cannot be reached.
     renderMachineList(demoMachines);

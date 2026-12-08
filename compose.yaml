@@ -65,6 +65,8 @@ services:
       MYSQL_DATABASE: laundromat
       MYSQL_USER: laundry_app
       MYSQL_PASSWORD: ${MYSQL_APP_PASSWORD:?Set MYSQL_APP_PASSWORD in the root .env}
+    ports:
+      - "127.0.0.1:${MYSQL_HOST_PORT:-13306}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:

@@ -115,6 +115,12 @@ docker compose logs <service>
 docker compose down          # keeps database volumes
 ```
 
+### Connect to PostgreSQL with pgAdmin
+
+For the Docker database on your own computer, use host `127.0.0.1`, port `15432`, maintenance database `laundromat`, and username `postgres`. Use the `POSTGRES_PASSWORD` from the `.env` used to initialize the database. If Compose is already running, run `docker compose up -d postgres` to apply the port mapping. If port 15432 is taken, set `POSTGRES_HOST_PORT` in `.env` before running that command.
+
+To share one database across different networks, connect the host and teammates through an approved private network. With Tailscale Serve, run `tailscale serve --bg --tcp=15432 tcp://127.0.0.1:15432` on the host after granting teammates access. Teammates then use the host's Tailscale address in pgAdmin on port 15432 with their database credentials. Keep the host online while teammates are connecting.
+
 ### Configure project email
 
 Signup, reservation, cycle-complete, and password-reset messages are sent from Notification Service. For a shared demo, only the person running that service needs SMTP settings. Testers register with their own inbox.

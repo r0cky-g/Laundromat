@@ -171,7 +171,7 @@ reserveForm.addEventListener('submit', async event => {
     renderReservation(reservation);
   } catch (error) {
     if (requireBookingLogin(error)) return;
-    if (!(error instanceof ApiError) || error.status === 409 || error.status >= 500) {
+    if (!(error instanceof ApiError) || error.status >= 500) {
       try {
         const reservation = await recoverMatchingReservation(machineId, start, end);
         if (reservation) {

@@ -101,6 +101,7 @@ In `.env`, set a **different** random value for every password and key: `POSTGRE
 
 Email and the assistant are optional. You can register, book, and simulate payment without them.
 
+To build the image and get it running:
 ```sh
 docker compose up --build --wait
 ```
@@ -113,6 +114,22 @@ On a fresh database, log in as Account ID `1` with `ADMIN_PASSWORD`. Use **Admin
 docker compose ps
 docker compose logs <service>
 docker compose down          # keeps database volumes
+```
+
+You can stop the image from the docker desktop UI or if you want to stop and remove the containers enter in the terminal:
+```
+docker compose down
+```
+
+The PostgreSQL and MySQL data volume persists between restarts. To wipe the database and start fresh:
+```
+docker compose down -v
+```
+
+If you want to force a full clean rebuild of everything (e.g. after Dockerfile changes):
+```
+docker compose build --no-cache
+docker compose up
 ```
 
 ### Connect to PostgreSQL with pgAdmin

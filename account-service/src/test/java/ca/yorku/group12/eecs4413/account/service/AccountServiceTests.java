@@ -1,5 +1,5 @@
 
-package ca.yorku.group12.eecs4413.account;
+package ca.yorku.group12.eecs4413.account.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -16,7 +16,6 @@ import ca.yorku.group12.eecs4413.account.entity.AccountStatus;
 import ca.yorku.group12.eecs4413.account.entity.Role;
 import ca.yorku.group12.eecs4413.account.repository.AccountRepository;
 import ca.yorku.group12.eecs4413.account.repository.PasswordResetRepository;
-import ca.yorku.group12.eecs4413.account.service.AccountService;
 
 class AccountServiceTests {
 

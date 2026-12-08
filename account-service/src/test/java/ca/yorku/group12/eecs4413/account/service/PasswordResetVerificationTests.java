@@ -1,4 +1,4 @@
-package ca.yorku.group12.eecs4413.account;
+package ca.yorku.group12.eecs4413.account.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,7 +25,6 @@ import ca.yorku.group12.eecs4413.account.entity.PasswordReset;
 import ca.yorku.group12.eecs4413.account.entity.Role;
 import ca.yorku.group12.eecs4413.account.repository.AccountRepository;
 import ca.yorku.group12.eecs4413.account.repository.PasswordResetRepository;
-import ca.yorku.group12.eecs4413.account.service.AuthService;
 
 class PasswordResetVerificationTests {
 

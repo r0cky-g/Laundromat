@@ -138,6 +138,12 @@ For the Docker database on your own computer, use host `127.0.0.1`, port `15432`
 
 To share one database across different networks, connect the host and teammates through an approved private network. With Tailscale Serve, run `tailscale serve --bg --tcp=15432 tcp://127.0.0.1:15432` on the host after granting teammates access. Teammates then use the host's Tailscale address in pgAdmin on port 15432 with their database credentials. Keep the host online while teammates are connecting.
 
+### Connect to MySQL with MySQL Workbench
+
+Use host `127.0.0.1`, port `13306`, and username `laundry_app`. Use the `MYSQL_APP_PASSWORD` from the `.env` used to initialize the Docker database. Select `laundromat` for machine records or `notification_db` for notification records.
+
+If Compose is already running, run `docker compose up -d mysql` to apply the port mapping and keep the existing data. If port 13306 is taken, set `MYSQL_HOST_PORT` in `.env` before running that command.
+
 ### Configure project email
 
 Signup, reservation, cycle-complete, and password-reset messages are sent from Notification Service. For a shared demo, only the person running that service needs SMTP settings. Testers register with their own inbox.

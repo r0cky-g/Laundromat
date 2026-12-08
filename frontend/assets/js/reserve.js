@@ -137,9 +137,13 @@ async function loadReservation(id) {
   return reservation;
 }
 
+function loadMyBookings() {
+  return api.get('/api/reservations/myreservations', { signal: AbortSignal.timeout(5000) });
+}
+
 // Look for a matching booking if the request result was unclear.
 async function recoverMatchingReservation(machineId, start, end) {
-  const bookings = await api.get('/api/reservations/myreservations', { signal: AbortSignal.timeout(5000) });
+  const bookings = await loadMyBookings();
   return [...bookings.pending, ...bookings.confirmed].find(reservation =>
     String(reservation.machineId) === machineId
     && Date.parse(reservation.startTime) === start.getTime()
@@ -163,8 +167,25 @@ reserveForm.addEventListener('submit', async event => {
   }
 
   reserveButton.disabled = true;
-  showBookingStatus(slotStatus, 'Reserving your time slot…');
+  showBookingStatus(slotStatus, 'Checking your time slot…');
   try {
+    let bookings;
+    try {
+      bookings = await loadMyBookings();
+    } catch (error) {
+      if (requireBookingLogin(error)) return;
+      // The server still checks for overlaps if booking history is unavailable.
+    }
+    const pending = bookings?.pending?.find(reservation =>
+      String(reservation.machineId) === machineId
+      && Date.parse(reservation.startTime) < end.getTime()
+      && Date.parse(reservation.endTime) > start.getTime());
+    if (pending) {
+      showBookingStatus(slotStatus, `Reservation #${pending.id} overlaps this time slot and is awaiting payment. Continue payment in My Reservations or choose another time.`, true);
+      return;
+    }
+
+    showBookingStatus(slotStatus, 'Reserving your time slot…');
     const reservation = await api.post('/api/reservations/reserve', {
       machineId: Number(machineId), startTime: start.toISOString(), endTime: end.toISOString(),
     }, { signal: AbortSignal.timeout(10000) });

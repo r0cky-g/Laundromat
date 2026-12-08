@@ -42,7 +42,6 @@
         <section aria-labelledby="admin-customers-heading">
           <div class="admin-section-heading">
             <h2 id="admin-customers-heading">Customers</h2>
-            <button class="btn btn--secondary btn--sm" id="admin-add-administrator" type="button">Add administrator</button>
           </div>
           <p id="admin-customer-action" class="text-sm" role="status"></p>
           <p id="admin-customers-status" class="text-sm" role="status">Loading customers…</p>
@@ -128,7 +127,6 @@
           </div>
         </form>
       </dialog>
-      <!-- Use one dialog for customer edits and new administrator accounts. -->
       <dialog class="card admin-dialog" id="admin-account-dialog" aria-labelledby="admin-account-title">
         <form id="admin-account-form" method="post">
           <div class="card__header">
@@ -147,12 +145,6 @@
               <label class="form-label" for="admin-account-email">Email</label>
               <input class="form-input" id="admin-account-email" name="email" type="email" maxlength="255" required>
             </div>
-            <div class="form-group" id="admin-account-password-group" hidden>
-              <label class="form-label" for="admin-account-password">Password</label>
-              <input class="form-input" id="admin-account-password" name="password" type="password"
-                autocomplete="new-password" aria-describedby="admin-account-password-hint" disabled>
-              <p id="admin-account-password-hint" class="form-hint">Use at least 8 characters with an uppercase letter, a lowercase letter, and a number.</p>
-            </div>
             <p id="admin-account-status" class="text-sm" role="status"></p>
           </div>
           <div class="card__footer">
@@ -169,7 +161,6 @@
   <script src="../assets/js/auth.js"></script>
   <script src="../assets/js/components.js"></script>
   <script src="../assets/js/reservation-details.js"></script>
-  <script src="../assets/js/password.js"></script>
   <script src="../assets/js/admin-accounts.js"></script>
   <script src="../assets/js/admin.js"></script>
 </body>

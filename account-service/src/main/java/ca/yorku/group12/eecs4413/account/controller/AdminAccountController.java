@@ -1,19 +1,15 @@
 package ca.yorku.group12.eecs4413.account.controller;
 
 import java.util.List;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import ca.yorku.group12.eecs4413.account.dto.AccountResponse;
-import ca.yorku.group12.eecs4413.account.dto.RegisterRequest;
 import ca.yorku.group12.eecs4413.account.entity.AccountStatus;
 import ca.yorku.group12.eecs4413.account.entity.Role;
 import ca.yorku.group12.eecs4413.account.service.AccountService;
 import ca.yorku.group12.eecs4413.account.service.AccountService.ProfileUpdate;
-import ca.yorku.group12.eecs4413.account.service.AuthService;
-import ca.yorku.group12.eecs4413.account.service.AuthService.EmailAlreadyRegisteredException;
 import ca.yorku.group12.eecs4413.account.service.LoginTokenService;
 
 @RestController
@@ -21,12 +17,10 @@ import ca.yorku.group12.eecs4413.account.service.LoginTokenService;
 public class AdminAccountController {
     private final AccountService accounts;
     private final LoginTokenService tokens;
-    private final AuthService auth;
 
-    public AdminAccountController(AccountService accounts, LoginTokenService tokens, AuthService auth) {
+    public AdminAccountController(AccountService accounts, LoginTokenService tokens) {
         this.accounts = accounts;
         this.tokens = tokens;
-        this.auth = auth;
     }
 
     // Only administrators can view customer accounts.
@@ -41,14 +35,6 @@ public class AdminAccountController {
             @PathVariable long id) {
         tokens.requireActiveAccount(token, Role.ADMIN);
         return accounts.getCustomerById(id);
-    }
-
-    // Only an existing administrator can create a new administrator.
-    @PostMapping
-    public ResponseEntity<AccountResponse> addAdministrator(
-            @RequestHeader(value = "Authorization", required = false) String token, @RequestBody RegisterRequest request) {
-        tokens.requireActiveAccount(token, Role.ADMIN);
-        return ResponseEntity.status(HttpStatus.CREATED).body(auth.registerAdministrator(request));
     }
 
     @PatchMapping("/{id}")
@@ -71,11 +57,6 @@ public class AdminAccountController {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<AccountController.ApiError> badInput(IllegalArgumentException error) {
         return ResponseEntity.badRequest().body(new AccountController.ApiError(error.getMessage()));
-    }
-
-    @ExceptionHandler(EmailAlreadyRegisteredException.class)
-    public ResponseEntity<AccountController.ApiError> duplicate(EmailAlreadyRegisteredException error) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(new AccountController.ApiError(error.getMessage()));
     }
 
     @ExceptionHandler(ResponseStatusException.class)

@@ -45,17 +45,6 @@ public class AuthService {
     }
 
     public AccountResponse registerCustomer(RegisterRequest request) {
-        AccountResponse account = register(request, Role.CUSTOMER);
-        // Queue the welcome email after signup succeeds.
-        events.publishEvent(new CustomerRegistered(account.getAccountId(), account.getEmail()));
-        return account;
-    }
-
-    public AccountResponse registerAdministrator(RegisterRequest request) {
-        return register(request, Role.ADMIN);
-    }
-
-    private AccountResponse register(RegisterRequest request, Role role) {
         validateNewPassword(request.getPassword());
         String firstName = AccountService.validateName(request.getFirstName());
         String lastName = AccountService.validateName(request.getLastName());
@@ -67,7 +56,7 @@ public class AuthService {
         // Hash the password before saving the account.
         String hashedPassword = passwordEncoder.encode(request.getPassword());
 
-        Account account = new Account(firstName, lastName, email, hashedPassword, role, AccountStatus.ACTIVE);
+        Account account = new Account(firstName, lastName, email, hashedPassword, Role.CUSTOMER, AccountStatus.ACTIVE);
 
         Account savedAccount;
         try {
@@ -80,6 +69,8 @@ public class AuthService {
             throw error;
         }
 
+        // Queue the welcome email after signup succeeds.
+        events.publishEvent(new CustomerRegistered(savedAccount.getAccountID(), savedAccount.getEmail()));
         return new AccountResponse(
                 savedAccount.getAccountID(),
                 savedAccount.getFirstName(),

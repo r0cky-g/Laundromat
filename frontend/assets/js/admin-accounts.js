@@ -13,20 +13,14 @@ let accountBeingEdited = null;
 // Keep the same customer from being updated twice at once.
 const updatingCustomers = new Set();
 
-// Use the same dialog to edit a customer or create an administrator.
-function openAccountDialog(customer) {
-  accountBeingEdited = customer ?? null;
+function openCustomerDialog(customer) {
+  accountBeingEdited = customer;
   adminAccountForm.reset();
-  const { firstName, lastName, email, password } = adminAccountForm.elements;
-  firstName.value = customer?.firstName ?? '';
-  lastName.value = customer?.lastName ?? '';
-  email.value = customer?.email ?? '';
-  password.disabled = Boolean(customer);
-  password.required = !customer;
-  document.getElementById('admin-account-password-group').hidden = Boolean(customer);
-  document.getElementById('admin-account-title').textContent = customer
-    ? `Edit customer #${customer.accountId}` : 'Add administrator';
-  adminAccountSubmit.textContent = customer ? 'Save changes' : 'Add administrator';
+  const { firstName, lastName, email } = adminAccountForm.elements;
+  firstName.value = customer.firstName ?? '';
+  lastName.value = customer.lastName ?? '';
+  email.value = customer.email ?? '';
+  document.getElementById('admin-account-title').textContent = `Edit customer #${customer.accountId}`;
   adminStatus(adminAccountStatus, '');
   adminAccountDialog.showModal();
   firstName.focus();
@@ -59,7 +53,7 @@ function customerActions(customer) {
   const actions = document.createElement('div');
   actions.className = 'admin-actions';
   const label = `account #${customer.accountId}`;
-  actions.append(adminActionButton('Edit', `Edit ${label}`, () => openAccountDialog(customer)));
+  actions.append(adminActionButton('Edit', `Edit ${label}`, () => openCustomerDialog(customer)));
   if (customer.status === 'ACTIVE') {
     actions.append(adminActionButton('Deactivate', `Deactivate ${label}`,
       button => updateCustomerStatus(customer, 'DEACTIVATED', button)));
@@ -87,33 +81,21 @@ function loadAdminCustomers() {
 
 adminAccountForm.addEventListener('submit', async event => {
   event.preventDefault();
-  if (adminAccountSubmit.disabled || !adminAccountDialog.open) return;
+  if (adminAccountSubmit.disabled || !adminAccountDialog.open || !accountBeingEdited) return;
 
-  const { firstName, lastName, email, password } = adminAccountForm.elements;
+  const { firstName, lastName, email } = adminAccountForm.elements;
   const details = { firstName: firstName.value.trim(), lastName: lastName.value.trim(), email: email.value.trim() };
-  const customerId = accountBeingEdited?.accountId;
-  if (customerId == null) {
-    const complaint = newPasswordError(password.value);
-    if (complaint) {
-      adminStatus(adminAccountStatus, complaint, true);
-      password.focus();
-      return;
-    }
-    details.password = password.value;
-  }
+  const { accountId } = accountBeingEdited;
 
   adminAccountSubmit.disabled = true;
   adminAccountCancel.disabled = true;
   adminStatus(adminAccountStatus, 'Saving account…');
   try {
     const options = { signal: AbortSignal.timeout(10000) };
-    const account = customerId == null ? await api.post('/api/admin/accounts', details, options)
-      : await api.patch(`/api/admin/accounts/${customerId}`, details, options);
+    const account = await api.patch(`/api/admin/accounts/${accountId}`, details, options);
     adminAccountDialog.close();
-    adminStatus(customerAction, customerId == null
-      ? `Administrator added. Account ID: ${account.accountId}.`
-      : `Customer #${account.accountId} was updated.`);
-    if (customerId != null) await loadAdminCustomers();
+    adminStatus(customerAction, `Customer #${account.accountId} was updated.`);
+    await loadAdminCustomers();
   } catch (error) {
     adminError(error, adminAccountStatus, 'Could not confirm the account was saved.');
   } finally {
@@ -122,7 +104,6 @@ adminAccountForm.addEventListener('submit', async event => {
   }
 });
 
-document.getElementById('admin-add-administrator').addEventListener('click', () => openAccountDialog());
 adminAccountCancel.addEventListener('click', () => adminAccountDialog.close());
 adminAccountDialog.addEventListener('cancel', event => {
   if (adminAccountSubmit.disabled) event.preventDefault();

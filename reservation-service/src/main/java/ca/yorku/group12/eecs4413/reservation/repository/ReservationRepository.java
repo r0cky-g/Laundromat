@@ -24,6 +24,18 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 	Optional<Reservation> findFirstByMachineIdAndStatusAndStartTimeLessThanEqualAndEndTimeGreaterThanOrderByStartTimeDesc(
             int machineId, ReservationStatus status, Instant atOrAfterStart, Instant beforeEnd);
 
+    @Query(value = """
+            SELECT EXISTS (
+                SELECT 1 FROM reservations
+                WHERE machine_id = :machineId
+                  AND status IN ('PENDING_PAYMENT', 'CONFIRMED')
+                  AND tstzrange(start_time, end_time, '[)') &&
+                      tstzrange(CAST(:startTime AS timestamptz), CAST(:endTime AS timestamptz), '[)')
+            )
+            """, nativeQuery = true)
+    boolean hasOverlappingReservation(@Param("machineId") int machineId,
+            @Param("startTime") Instant startTime, @Param("endTime") Instant endTime);
+
     @Transactional
     @Modifying(clearAutomatically = true)
     @Query(value = """

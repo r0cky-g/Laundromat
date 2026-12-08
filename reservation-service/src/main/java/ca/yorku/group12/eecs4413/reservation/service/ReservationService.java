@@ -89,6 +89,11 @@ public class ReservationService {
             }
         }
 
+        // Reject a known conflict before inserting. The exclusion constraint still handles concurrent requests.
+        if (reserveRepo.hasOverlappingReservation(machine.getId(), req.getStartTime(), req.getEndTime())) {
+            throw new ConflictException("That time slot is already booked");
+        }
+
         Price price = pricing.quote(req.getStartTime(), req.getEndTime());
 
         Reservation r = new Reservation();

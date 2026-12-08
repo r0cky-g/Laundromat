@@ -314,6 +314,17 @@ class ReservationServiceTest {
 	}
 
 	@Test
+	void createRejectsKnownOverlapBeforeInserting() {
+		when(repo.hasOverlappingReservation(3, start, end)).thenReturn(true);
+
+		ConflictException error = assertThrows(ConflictException.class,
+				() -> service.createReservation("C1001", request(start, end)));
+
+		assertEquals("That time slot is already booked", error.getMessage());
+		verify(repo, never()).saveAndFlush(any());
+	}
+
+	@Test
 	void createTurnsExclusionViolationIntoConflict() {
 		when(repo.saveAndFlush(any(Reservation.class))).thenThrow(
 				new DataIntegrityViolationException("overlap", new SQLException("overlap", "23P01")));

@@ -204,7 +204,7 @@ reserveForm.addEventListener('submit', async event => {
       }
     }
     showBookingStatus(slotStatus, error instanceof ApiError && error.status === 409
-      ? 'That time overlaps a reserved slot or the current cycle. Choose another time.'
+      ? error.data?.message || error.data?.error || 'That time slot is unavailable. Choose another time.'
       : 'Could not reserve the selected time slot. Check the time and try again.', true);
   } finally {
     reserveButton.disabled = slotSection.hidden;
